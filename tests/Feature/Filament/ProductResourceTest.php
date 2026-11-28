@@ -13,8 +13,8 @@ use function Pest\Laravel\actingAs;
 it('can render products list page', function () {
     $user = User::factory()->create();
 
-    // Create 'admin' role and grant permission using PascalCase
-    $role = Role::create(['name' => 'admin']);
+    // Create 'administrador' role and grant permission using PascalCase
+    $role = Role::create(['name' => 'administrador']);
     $permission = Permission::create(['name' => 'ViewAny:Product']);
     $role->givePermissionTo($permission);
     $user->assignRole($role);

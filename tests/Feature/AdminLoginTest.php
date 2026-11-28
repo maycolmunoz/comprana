@@ -7,7 +7,7 @@ use Spatie\Permission\Models\Role;
 
 it('keeps an admin signed in after logging into the panel', function () {
     $user = User::factory()->create(['password' => 'password']);
-    $user->assignRole(Role::create(['name' => 'admin']));
+    $user->assignRole(Role::create(['name' => 'administrador']));
 
     Livewire::test(Login::class)
         ->fillForm(['email' => $user->email, 'password' => 'password'])

@@ -12,7 +12,7 @@ use function Pest\Laravel\actingAs;
 
 beforeEach(function () {
     $this->user = User::factory()->create();
-    $role = Role::create(['name' => 'admin']);
+    $role = Role::create(['name' => 'administrador']);
     $permission = Permission::create(['name' => 'ViewAny:User']);
     $role->givePermissionTo($permission);
     $this->user->assignRole($role);

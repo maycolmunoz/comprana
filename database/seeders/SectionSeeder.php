@@ -25,6 +25,6 @@ class SectionSeeder extends Seeder
             ['name' => 'Productos de Belleza'],
         ];
 
-        DB::table('sections')->insert($sections);
+        DB::table('sections')->insertOrIgnore($sections);
     }
 }

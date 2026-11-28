@@ -82,12 +82,12 @@ class User extends Authenticatable implements FilamentUser
 
     public function isDispatcher(): bool
     {
-        return $this->hasRole('dispatcher');
+        return $this->hasRole('despachador');
     }
 
     public function isDelivery(): bool
     {
-        return $this->hasRole('delivery');
+        return $this->hasRole('repartidor');
     }
 
     public function isSuperAdmin(): bool

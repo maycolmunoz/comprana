@@ -88,7 +88,7 @@ return [
 
     'panel_user' => [
         'enabled' => true,
-        'name' => 'admin',
+        'name' => 'administrador',
     ],
 
     /*
