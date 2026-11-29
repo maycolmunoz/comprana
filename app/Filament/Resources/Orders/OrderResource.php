@@ -16,6 +16,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
@@ -70,6 +71,13 @@ class OrderResource extends Resource
                     TextEntry::make('payment_id')
                         ->label('ID de pago')
                         ->placeholder('—'),
+                    TextEntry::make('stock_shortage')
+                        ->label('Faltantes de stock')
+                        ->state(fn (Order $record): ?string => filled($record->stock_shortage) ? $record->stockShortageLabel() : null)
+                        ->icon(Heroicon::OutlinedExclamationTriangle)
+                        ->iconColor('danger')
+                        ->visible(fn (Order $record): bool => filled($record->stock_shortage))
+                        ->columnSpanFull(),
                 ])->columns(['default' => 1, 'md' => 2]),
                 Section::make('Cliente')->schema([
                     TextEntry::make('user.name')
@@ -118,6 +126,13 @@ class OrderResource extends Resource
                     ->state(fn (Order $record): ?PaymentStatus => $record->paymentStatus())
                     ->color(fn (?PaymentStatus $state): string => $state?->getColor() ?? 'gray')
                     ->placeholder('Sin pago'),
+                IconColumn::make('stock_shortage')
+                    ->label('Stock')
+                    ->state(fn (Order $record): bool => filled($record->stock_shortage))
+                    ->trueIcon(Heroicon::OutlinedExclamationTriangle)
+                    ->trueColor('danger')
+                    ->falseIcon(null)
+                    ->tooltip(fn (Order $record): ?string => filled($record->stock_shortage) ? $record->stockShortageLabel() : null),
                 TextColumn::make('total')
                     ->prefix('$')
                     ->numeric(),

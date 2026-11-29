@@ -208,10 +208,49 @@ it('marks an order as paid and generates the invoice from a signed webhook', fun
 
     expect($order->payment_id)->toBe(123)
         ->and($order->payment_status)->toBe('approved')
-        ->and($order->invoice)->not->toBeNull();
+        ->and($order->invoice)->not->toBeNull()
+        ->and($order->stock_shortage)->toBeNull();
 
     expect($product->fresh()->stock)->toBe(8);
     Storage::disk('invoices')->assertExists($order->invoice);
+});
+
+it('records the missing stock when an approved payment exceeds the remaining stock', function () {
+    Storage::fake('invoices');
+
+    $buyer = User::factory()->create();
+    $cart = cartWithProduct($buyer, 2, 1000);
+    $product = $cart->products->first();
+    $order = orderForCart($buyer, $cart);
+
+    $product->update(['stock' => 1]);
+
+    Http::preventStrayRequests();
+    Http::fake([
+        'api.mercadopago.com/v1/payments/123' => Http::response(approvedPayment($order, $product)),
+    ]);
+
+    $requestId = 'request-123';
+
+    $this->post(route('webhooks'), [
+        'type' => 'payment',
+        'data' => ['id' => '123'],
+    ], [
+        'x-signature' => mpSignature('123', $requestId),
+        'x-request-id' => $requestId,
+    ])->assertNoContent();
+
+    $order->refresh();
+
+    expect($order->payment_status)->toBe('approved')
+        ->and($product->fresh()->stock)->toBe(0)
+        ->and($order->stock_shortage)->toEqual([
+            [
+                'title' => $product->name,
+                'requested' => 2,
+                'available' => 1,
+            ],
+        ]);
 });
 
 it('rejects a webhook with an invalid signature', function () {
@@ -321,6 +360,24 @@ it('applies the payment on the success redirect', function () {
         ->assertSee('Pago aprobado');
 
     expect($order->fresh()->payment_status)->toBe('approved');
+});
+
+it('warns the customer when the approved order ran out of stock', function () {
+    $buyer = User::factory()->create();
+    $order = Order::factory()->paid()->create([
+        'customer_id' => $buyer->id,
+        'stock_shortage' => [
+            ['title' => 'Café', 'requested' => 2, 'available' => 1],
+        ],
+    ]);
+
+    $this->withoutVite();
+
+    actingAs($buyer)
+        ->get(route('orders.complete', ['order' => $order]))
+        ->assertOk()
+        ->assertSeeText('Revisión de stock')
+        ->assertSeeText('Café (1 de 2)');
 });
 
 it('shows a rejected payment as not approved', function () {

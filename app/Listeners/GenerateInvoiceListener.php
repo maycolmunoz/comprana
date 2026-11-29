@@ -6,6 +6,7 @@ use App\Events\CreateOrderEvent;
 use App\Models\Order;
 use App\Models\Product;
 use Codedge\Fpdf\Fpdf\Fpdf;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class GenerateInvoiceListener
@@ -62,7 +63,7 @@ class GenerateInvoiceListener
 
         $order->update(['invoice' => $invoiceName]);
 
-        $this->decrementStock($event->products);
+        $this->decrementStock($order, $event->products);
     }
 
     private function firstPage(Order $order): void
@@ -338,17 +339,40 @@ class GenerateInvoiceListener
     /**
      * @param  array<int, array{id?: int|string, title?: string, quantity?: int|string}>  $products
      */
-    private function decrementStock(array $products): void
+    private function decrementStock(Order $order, array $products): void
     {
-        foreach ($products as $product) {
-            $model = Product::find($product['id'] ?? null)
-                ?? Product::firstWhere('name', $product['title'] ?? null);
+        $products = collect($products)
+            ->sortBy(fn (array $product): string => (string) ($product['id'] ?? $product['title'] ?? ''))
+            ->all();
 
-            if (! $model) {
-                continue;
+        // shortcut: un pago puede aprobarse sin stock y el faltante se gestiona a mano; reservar stock si se vuelve frecuente.
+        DB::transaction(function () use ($order, $products): void {
+            $shortages = [];
+
+            foreach ($products as $product) {
+                $model = filled($product['id'] ?? null)
+                    ? Product::whereKey($product['id'])->lockForUpdate()->first()
+                    : null;
+
+                $model ??= Product::where('name', $product['title'] ?? null)->lockForUpdate()->first();
+
+                $requested = (int) ($product['quantity'] ?? 0);
+                $available = $model?->stock ?? 0;
+
+                if ($model === null || $available < $requested) {
+                    $shortages[] = [
+                        'title' => (string) ($product['title'] ?? $model?->name ?? 'Producto'),
+                        'requested' => $requested,
+                        'available' => $available,
+                    ];
+                }
+
+                if ($model !== null && $available > 0 && $requested > 0) {
+                    $model->decrement('stock', min($requested, $available));
+                }
             }
 
-            $model->decrement('stock', min((int) ($product['quantity'] ?? 0), $model->stock));
-        }
+            $order->update(['stock_shortage' => $shortages ?: null]);
+        });
     }
 }

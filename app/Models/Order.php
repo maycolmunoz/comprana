@@ -21,6 +21,7 @@ class Order extends Model
         'invoice',
         'total',
         'items',
+        'stock_shortage',
         'phone',
         'address',
         'status',
@@ -32,6 +33,7 @@ class Order extends Model
         'status' => OrderStatus::class,
         'total' => 'int',
         'items' => 'array',
+        'stock_shortage' => 'array',
     ];
 
     /**
@@ -67,6 +69,18 @@ class Order extends Model
     public function invoiceLabel(): string
     {
         return 'Factura #'.str_pad((string) $this->id, 5, '0', STR_PAD_LEFT);
+    }
+
+    public function stockShortageLabel(): string
+    {
+        return collect($this->stock_shortage ?? [])
+            ->map(fn (array $item): string => sprintf(
+                '%s (%d de %d)',
+                $item['title'] ?? 'Producto',
+                $item['available'] ?? 0,
+                $item['requested'] ?? 0,
+            ))
+            ->implode(', ');
     }
 
     /**

@@ -20,6 +20,7 @@ return new class extends Migration
             )->default(OrderStatus::Processing->value);
             $table->decimal('total', 14, 2)->nullable();
             $table->json('items')->nullable();
+            $table->json('stock_shortage')->nullable();
             $table->string('invoice')->nullable();
             $table->string('address');
             $table->string('phone', 10);

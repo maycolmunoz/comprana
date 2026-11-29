@@ -42,6 +42,7 @@ it('can render order table columns', function () {
     Livewire::test(ManageOrders::class)
         ->assertCanRenderTableColumn('status')
         ->assertCanRenderTableColumn('payment_status')
+        ->assertCanRenderTableColumn('stock_shortage')
         ->assertCanRenderTableColumn('total')
         ->assertCanRenderTableColumn('user.name')
         ->assertCanRenderTableColumn('invoice');
@@ -89,6 +90,21 @@ it('shows the payment and customer data in the order view modal', function () {
         ->assertMountedActionModalSee('Pagado')
         ->assertMountedActionModalSee('123456')
         ->assertMountedActionModalSee($order->user->email);
+});
+
+it('warns about missing stock in the order view modal', function () {
+    $order = Order::factory()->paid()->create([
+        'stock_shortage' => [
+            ['title' => 'Café', 'requested' => 2, 'available' => 1],
+        ],
+    ]);
+
+    actingAs($this->user);
+
+    Livewire::test(ManageOrders::class)
+        ->mountAction(TestAction::make('view')->table($order))
+        ->assertMountedActionModalSee('Faltantes de stock')
+        ->assertMountedActionModalSee('Café (1 de 2)');
 });
 
 it('lets a dispatcher take a processing order', function () {

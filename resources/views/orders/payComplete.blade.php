@@ -68,6 +68,16 @@
                         Pedido #ORD-{{ str_pad((string) $order->id, 5, '0', STR_PAD_LEFT) }} · Total ${{ number_format((int) $order->total, 0, ',', '.') }}
                     </p>
 
+                    @if ($isApproved && filled($order->stock_shortage))
+                        <div class="bg-warning/10 text-warning mt-4 rounded-2xl p-4 text-xs">
+                            <p class="font-black tracking-widest uppercase">Revisión de stock</p>
+                            <p class="mt-1 leading-relaxed">
+                                Tu pago fue aprobado, pero no había existencias suficientes de: {{ $order->stockShortageLabel() }}.
+                                Nuestro equipo te contactará para completar el pedido.
+                            </p>
+                        </div>
+                    @endif
+
                     @if ($isPending)
                         <p id="payment-refresh-message" class="text-base-content/40 mt-4 text-xs" aria-live="polite">
                             Actualizando el estado automáticamente…
