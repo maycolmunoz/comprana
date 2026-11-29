@@ -46,7 +46,7 @@ class GenerateInvoiceListener
         $invoiceName = $order->invoiceFileName();
 
         $this->pdf = new Fpdf('P', 'mm', [self::PAGE_WIDTH, self::PAGE_HEIGHT]);
-        $this->pdf->SetTitle('Factura #'.$order->id);
+        $this->pdf->SetTitle($order->invoiceLabel());
         $this->pdf->SetAuthor('Comprana');
         $this->pdf->SetCreator('Comprana');
         $this->pdf->SetMargins(self::MARGIN, 6, self::MARGIN);
@@ -83,7 +83,7 @@ class GenerateInvoiceListener
         $this->drawCompanyHeader();
 
         $this->pdf->SetFont('Arial', 'B', 8);
-        $this->pdf->Cell(0, 5, $this->text('Factura #'.str_pad((string) $order->id, 5, '0', STR_PAD_LEFT).' · continuación'), 0, 1, 'C');
+        $this->pdf->Cell(0, 5, $this->text($order->invoiceLabel().' · continuación'), 0, 1, 'C');
 
         $this->rule(2);
 

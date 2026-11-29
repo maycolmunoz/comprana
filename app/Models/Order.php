@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\OrderStatus;
+use App\Enums\PaymentStatus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\MassPrunable;
@@ -63,43 +64,61 @@ class Order extends Model
         return 'factura-'.str_pad((string) $this->id, 5, '0', STR_PAD_LEFT).'-'.($this->created_at ?? now())->format('Y-m-d').'.pdf';
     }
 
+    public function invoiceLabel(): string
+    {
+        return 'Factura #'.str_pad((string) $this->id, 5, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function statusOptions(): array
+    {
+        return collect([$this->status, ...$this->status->nextStatuses()])
+            ->unique()
+            ->mapWithKeys(fn (OrderStatus $status): array => [$status->value => $status->getLabel()])
+            ->all();
+    }
+
+    public function paymentStatus(): ?PaymentStatus
+    {
+        return filled($this->payment_status)
+            ? PaymentStatus::tryFrom($this->payment_status)
+            : null;
+    }
+
     public function isPaid(): bool
     {
-        return $this->payment_status === 'approved';
+        return $this->paymentStatus() === PaymentStatus::Approved;
     }
 
     public function isPaymentPending(): bool
     {
         return filled($this->payment_id)
-            && in_array($this->payment_status, ['pending', 'in_process'], true);
+            && in_array($this->paymentStatus(), [PaymentStatus::Pending, PaymentStatus::InProcess], true);
     }
 
     public function canRetryPayment(): bool
     {
-        if (in_array($this->payment_status, ['pending', 'in_process'], true)) {
+        $status = $this->paymentStatus();
+
+        if (in_array($status, [PaymentStatus::Pending, PaymentStatus::InProcess], true)) {
             return blank($this->payment_id);
         }
 
-        return in_array($this->payment_status, [null, 'rejected', 'cancelled'], true);
+        return $this->payment_status === null
+            || in_array($status, [PaymentStatus::Rejected, PaymentStatus::Cancelled], true);
     }
 
     public function paymentStatusLabel(): string
     {
-        return self::paymentStatusLabelFor($this->payment_status);
+        return $this->paymentStatus()?->getLabel() ?? 'Sin pago';
     }
 
-    public static function paymentStatusLabelFor(?string $status): string
+    public function paymentStatusBadgeClasses(): string
     {
-        return match ($status) {
-            'approved' => 'Pagado',
-            'pending', 'in_process' => 'Pendiente',
-            'rejected' => 'Rechazado',
-            'cancelled' => 'Cancelado',
-            'refunded' => 'Reembolsado',
-            'charged_back' => 'Contracargo',
-            'in_mediation' => 'En mediación',
-            default => 'Sin pago',
-        };
+        return $this->paymentStatus()?->getBadgeClasses()
+            ?? 'badge-neutral bg-base-content/5 text-base-content/60 border-base-content/10';
     }
 
     public function dispatcher(): BelongsTo

@@ -14,6 +14,7 @@ use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
@@ -35,36 +36,41 @@ class UserResource extends Resource
     {
         return $schema
             ->components([
-                Select::make('roles')
-                    ->label('Roles')
-                    ->relationship('roles', 'name')
-                    ->multiple()
-                    ->preload()
-                    ->required(),
-                TextInput::make('name')
-                    ->label('Nombre')
-                    ->required()
-                    ->maxLength(255),
-                TextInput::make('email')
-                    ->label('Correo')
-                    ->unique(ignoreRecord: true)
-                    ->email()
-                    ->required()
-                    ->maxLength(255),
-                TextInput::make('password')
-                    ->label('Contraseña')
-                    ->visibleOn('create')
-                    ->password()
-                    ->revealable()
-                    ->required()
-                    ->maxLength(255),
-                TextInput::make('phone')
-                    ->label('Teléfono')
-                    ->tel()
-                    ->maxLength(10),
-                TextInput::make('address')
-                    ->label('Dirección')
-                    ->maxLength(255),
+                Section::make('Datos personales')->schema([
+                    TextInput::make('name')
+                        ->label('Nombre')
+                        ->required()
+                        ->maxLength(255),
+                    TextInput::make('email')
+                        ->label('Correo')
+                        ->unique(ignoreRecord: true)
+                        ->email()
+                        ->required()
+                        ->maxLength(255),
+                    TextInput::make('phone')
+                        ->label('Teléfono')
+                        ->tel()
+                        ->maxLength(10),
+                    TextInput::make('address')
+                        ->label('Dirección')
+                        ->maxLength(255),
+                ])->columns(['default' => 1, 'md' => 2]),
+                Section::make('Acceso')->schema([
+                    Select::make('roles')
+                        ->label('Roles')
+                        ->relationship('roles', 'name')
+                        ->multiple()
+                        ->preload()
+                        ->required(),
+                    TextInput::make('password')
+                        ->label('Contraseña')
+                        ->password()
+                        ->revealable()
+                        ->required(fn (string $operation): bool => $operation === 'create')
+                        ->dehydrated(fn (?string $state): bool => filled($state))
+                        ->helperText(fn (string $operation): ?string => $operation === 'edit' ? 'Déjalo vacío para conservar la contraseña actual.' : null)
+                        ->maxLength(255),
+                ])->columns(['default' => 1, 'md' => 2]),
             ]);
     }
 
@@ -100,7 +106,8 @@ class UserResource extends Resource
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
-                SelectFilter::make('Filtrar por rol')
+                SelectFilter::make('roles')
+                    ->label('Rol')
                     ->relationship('roles', 'name')
                     ->multiple(),
             ])
@@ -115,13 +122,6 @@ class UserResource extends Resource
                     DeleteBulkAction::make(),
                 ]),
             ]);
-    }
-
-    public static function getRelations(): array
-    {
-        return [
-            //
-        ];
     }
 
     public static function getPages(): array

@@ -89,9 +89,4 @@ class User extends Authenticatable implements FilamentUser
     {
         return $this->hasRole('repartidor');
     }
-
-    public function isSuperAdmin(): bool
-    {
-        return $this->hasRole('super_admin');
-    }
 }

@@ -19,10 +19,13 @@ use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\ImageEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use UnitEnum;
 
 class ProductResource extends Resource
 {
@@ -32,25 +35,33 @@ class ProductResource extends Resource
 
     protected static string|\BackedEnum|null $navigationIcon = Heroicon::OutlinedBuildingStorefront;
 
+    protected static string|UnitEnum|null $navigationGroup = 'Catálogo';
+
     public static function infolist(Schema $schema): Schema
     {
         return $schema
             ->components([
-                TextEntry::make('section.name')
-                    ->label('Sección'),
-                TextEntry::make('name')
-                    ->label('Nombre'),
-                TextEntry::make('price')
-                    ->label('Precio'),
-                TextEntry::make('stock')
-                    ->label('Existencias'),
-                TextEntry::make('description')
-                    ->label('Descripción')
-                    ->columnSpanFull(),
-                ImageEntry::make('images')
-                    ->disk('images')
-                    ->label('Imágenes')
-                    ->columnSpanFull(),
+                Section::make('Información del producto')->schema([
+                    TextEntry::make('name')
+                        ->label('Nombre'),
+                    TextEntry::make('section.name')
+                        ->label('Sección'),
+                    TextEntry::make('price')
+                        ->label('Precio')
+                        ->prefix('$')
+                        ->numeric(),
+                    TextEntry::make('stock')
+                        ->label('Existencias')
+                        ->numeric(),
+                    TextEntry::make('description')
+                        ->label('Descripción')
+                        ->columnSpanFull(),
+                ])->columns(['default' => 1, 'md' => 2]),
+                Section::make('Imágenes')->schema([
+                    ImageEntry::make('images')
+                        ->disk('public')
+                        ->columnSpanFull(),
+                ]),
             ]);
     }
 
@@ -58,40 +69,48 @@ class ProductResource extends Resource
     {
         return $schema
             ->components([
-                Select::make('section_id')
-                    ->label('Sección')
-                    ->relationship('section', 'name')
-                    ->required(),
-                TextInput::make('name')
-                    ->label('Nombre')
-                    ->required()
-                    ->maxLength(100),
-                TextInput::make('price')
-                    ->label('Precio')
-                    ->required()
-                    ->numeric()
-                    ->prefix('$'),
-                TextInput::make('stock')
-                    ->label('Existencias')
-                    ->required()
-                    ->numeric(),
-                Textarea::make('description')
-                    ->label('Descripción')
-                    ->required()
-                    ->maxLength(65535)
-                    ->columnSpanFull(),
-                FileUpload::make('images')
-                    ->label('Imágenes')
-                    ->directory('products')
-                    ->multiple()
-                    ->image()
-                    ->imageEditor()
-                    ->reorderable()
-                    ->preserveFilenames()
-                    ->maxFiles(3)
-                    ->required()
-                    ->columnSpan(2)
-                    ->panelLayout('grid'),
+                Section::make('Información del producto')->schema([
+                    Select::make('section_id')
+                        ->label('Sección')
+                        ->relationship('section', 'name')
+                        ->preload()
+                        ->required(),
+                    TextInput::make('name')
+                        ->label('Nombre')
+                        ->required()
+                        ->unique(ignoreRecord: true)
+                        ->maxLength(100),
+                    TextInput::make('price')
+                        ->label('Precio')
+                        ->required()
+                        ->integer()
+                        ->minValue(0)
+                        ->prefix('$'),
+                    TextInput::make('stock')
+                        ->label('Existencias')
+                        ->required()
+                        ->integer()
+                        ->minValue(0),
+                    Textarea::make('description')
+                        ->label('Descripción')
+                        ->required()
+                        ->rows(4)
+                        ->maxLength(65535)
+                        ->columnSpanFull(),
+                ])->columns(['default' => 1, 'md' => 2]),
+                Section::make('Imágenes')->schema([
+                    FileUpload::make('images')
+                        ->disk('public')
+                        ->directory('products')
+                        ->multiple()
+                        ->image()
+                        ->imageEditor()
+                        ->reorderable()
+                        ->maxFiles(4)
+                        ->required()
+                        ->columnSpanFull()
+                        ->panelLayout('grid'),
+                ]),
             ]);
     }
 
@@ -131,7 +150,8 @@ class ProductResource extends Resource
             ])
             ->recordActions([
                 ActionGroup::make([
-                    ViewAction::make(),
+                    ViewAction::make()
+                        ->modalWidth(Width::FiveExtraLarge),
                     EditAction::make(),
                     DeleteAction::make(),
                 ]),

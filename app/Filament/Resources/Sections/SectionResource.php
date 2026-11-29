@@ -13,6 +13,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use UnitEnum;
 
 class SectionResource extends Resource
 {
@@ -24,6 +25,8 @@ class SectionResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
 
+    protected static string|UnitEnum|null $navigationGroup = 'Catálogo';
+
     public static function form(Schema $schema): Schema
     {
         return $schema
@@ -31,8 +34,9 @@ class SectionResource extends Resource
                 TextInput::make('name')
                     ->label('Nombre')
                     ->required()
+                    ->unique(ignoreRecord: true)
                     ->maxLength(100),
-            ])->columns(1);
+            ]);
     }
 
     public static function table(Table $table): Table
@@ -49,7 +53,6 @@ class SectionResource extends Resource
                     ->sortable()
                     ->badge(),
             ])
-            ->filters([])
             ->recordActions([
                 EditAction::make(),
                 DeleteAction::make(),

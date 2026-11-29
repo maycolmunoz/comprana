@@ -4,7 +4,6 @@ namespace App\Filament\Resources\Orders\Widgets;
 
 use App\Enums\OrderStatus;
 use App\Models\Order;
-use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
@@ -13,25 +12,25 @@ class OrderOverview extends BaseWidget
     protected function getStats(): array
     {
         return [
-            Stat::make('Pedidos pendientes', Order::where('status', OrderStatus::Processing)->count())
-                ->description('Procesando')
-                ->descriptionIcon(Heroicon::ArrowPath)
-                ->color('primary'),
+            Stat::make('Pedidos en proceso', Order::where('status', OrderStatus::Processing)->count())
+                ->description(OrderStatus::Processing->getLabel())
+                ->descriptionIcon(OrderStatus::Processing->getFilamentIcon())
+                ->color(OrderStatus::Processing->getColor()),
 
             Stat::make('Pedidos enviados', Order::where('status', OrderStatus::InTransit)->count())
-                ->description('En camino')
-                ->descriptionIcon(Heroicon::Truck)
-                ->color('warning'),
+                ->description(OrderStatus::InTransit->getLabel())
+                ->descriptionIcon(OrderStatus::InTransit->getFilamentIcon())
+                ->color(OrderStatus::InTransit->getColor()),
 
             Stat::make('Pedidos completados', Order::where('status', OrderStatus::Delivered)->count())
-                ->description('Entregados')
-                ->descriptionIcon(Heroicon::Cube)
-                ->color('success'),
+                ->description(OrderStatus::Delivered->getLabel())
+                ->descriptionIcon(OrderStatus::Delivered->getFilamentIcon())
+                ->color(OrderStatus::Delivered->getColor()),
 
             Stat::make('Pedidos incompletos', Order::where('status', OrderStatus::NotDelivered)->count())
-                ->description('No entregados')
-                ->descriptionIcon(Heroicon::ArrowPath)
-                ->color('danger'),
+                ->description(OrderStatus::NotDelivered->getLabel())
+                ->descriptionIcon(OrderStatus::NotDelivered->getFilamentIcon())
+                ->color(OrderStatus::NotDelivered->getColor()),
         ];
     }
 }

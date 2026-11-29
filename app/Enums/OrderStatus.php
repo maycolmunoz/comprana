@@ -4,6 +4,7 @@ namespace App\Enums;
 
 use Filament\Support\Contracts\HasColor;
 use Filament\Support\Contracts\HasLabel;
+use Filament\Support\Icons\Heroicon;
 
 enum OrderStatus: string implements HasColor, HasLabel
 {
@@ -50,5 +51,32 @@ enum OrderStatus: string implements HasColor, HasLabel
             self::Delivered => 'o-check-circle',
             self::NotDelivered => 'o-x-circle',
         };
+    }
+
+    public function getFilamentIcon(): Heroicon
+    {
+        return match ($this) {
+            self::Processing => Heroicon::OutlinedArrowPath,
+            self::InTransit => Heroicon::OutlinedTruck,
+            self::Delivered => Heroicon::OutlinedCheckCircle,
+            self::NotDelivered => Heroicon::OutlinedXCircle,
+        };
+    }
+
+    /**
+     * @return array<int, self>
+     */
+    public function nextStatuses(): array
+    {
+        return match ($this) {
+            self::Processing => [self::InTransit],
+            self::InTransit => [self::Delivered, self::NotDelivered],
+            self::Delivered, self::NotDelivered => [],
+        };
+    }
+
+    public function canTransitionTo(self $target): bool
+    {
+        return in_array($target, $this->nextStatuses(), true);
     }
 }

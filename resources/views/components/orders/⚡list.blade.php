@@ -163,20 +163,10 @@ new class extends Component
                 <div class="flex flex-wrap items-center gap-3">
                     <span class="text-xs font-black tracking-widest text-red-600 uppercase">#ORD-{{ str_pad($order->id, 5, '0', STR_PAD_LEFT) }}</span>
                     <x-base.status-badge :status="$order->status" :icon="$order->status->getIcon()" />
-                    @php
-                        $paymentBadgeClasses = match ($order->payment_status) {
-                            'approved' => 'badge-success bg-success/10 text-success border-success/20',
-                            'pending', 'in_process' => 'badge-warning bg-warning/10 text-warning border-warning/20',
-                            'rejected', 'cancelled', 'charged_back' => 'badge-error bg-error/10 text-error border-error/20',
-                            'refunded' => 'badge-info bg-info/10 text-info border-info/20',
-                            'in_mediation' => 'badge-warning bg-warning/10 text-warning border-warning/20',
-                            default => 'badge-neutral bg-base-content/5 text-base-content/60 border-base-content/10',
-                        };
-                    @endphp
                     <x-mary-badge
                         :label="$order->paymentStatusLabel()"
                         icon="o-credit-card"
-                        class="font-bold uppercase tracking-widest text-[9px] py-3 px-4 rounded-xl border {{ $paymentBadgeClasses }}"
+                        class="font-bold uppercase tracking-widest text-[9px] py-3 px-4 rounded-xl border {{ $order->paymentStatusBadgeClasses() }}"
                     />
                     <span class="text-base-content/40 ml-auto text-[10px] font-bold tracking-widest uppercase">
                         {{ $order->created_at->format('d/m/Y h:i A') }}

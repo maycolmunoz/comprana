@@ -4,6 +4,7 @@ use App\Filament\Resources\Users\Pages\CreateUser;
 use App\Filament\Resources\Users\Pages\EditUser;
 use App\Filament\Resources\Users\Pages\ListUsers;
 use App\Models\User;
+use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -68,4 +69,43 @@ it('can render user edit page', function () {
         'record' => $targetUser->getRouteKey(),
     ])
         ->assertSuccessful();
+});
+
+it('can update a user password', function () {
+    $permission = Permission::create(['name' => 'Update:User']);
+    $this->user->roles()->first()->givePermissionTo($permission);
+
+    $targetUser = User::factory()->create();
+    $targetUser->assignRole('administrador');
+
+    actingAs($this->user);
+
+    Livewire::test(EditUser::class, [
+        'record' => $targetUser->getRouteKey(),
+    ])
+        ->fillForm(['password' => 'new-password'])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect(Hash::check('new-password', $targetUser->fresh()->password))->toBeTrue();
+});
+
+it('keeps the current password when the field is left empty', function () {
+    $permission = Permission::create(['name' => 'Update:User']);
+    $this->user->roles()->first()->givePermissionTo($permission);
+
+    $targetUser = User::factory()->create(['password' => 'old-password']);
+    $targetUser->assignRole('administrador');
+
+    actingAs($this->user);
+
+    Livewire::test(EditUser::class, [
+        'record' => $targetUser->getRouteKey(),
+    ])
+        ->fillForm(['name' => 'Nombre actualizado'])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($targetUser->fresh()->name)->toBe('Nombre actualizado')
+        ->and(Hash::check('old-password', $targetUser->fresh()->password))->toBeTrue();
 });

@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Orders;
 
 use App\Enums\OrderStatus;
+use App\Enums\PaymentStatus;
 use App\Filament\Resources\Orders\Pages\ManageOrders;
 use App\Models\Order;
 use Filament\Actions\ActionGroup;
@@ -10,16 +11,17 @@ use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Select;
 use Filament\Infolists\Components\TextEntry;
-use Filament\Infolists\Components\ViewEntry;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Columns\ViewColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
+use UnitEnum;
 
 class OrderResource extends Resource
 {
@@ -29,41 +31,60 @@ class OrderResource extends Resource
 
     protected static string|\BackedEnum|null $navigationIcon = Heroicon::OutlinedSquares2x2;
 
+    protected static string|UnitEnum|null $navigationGroup = 'Ventas';
+
     public static function infolist(Schema $schema): Schema
     {
         return $schema
             ->components([
-                TextEntry::make('status')
-                    ->label('Estado')
-                    ->badge(),
-                TextEntry::make('total')
-                    ->label('Total')
-                    ->prefix('$')
-                    ->numeric(),
-                ViewEntry::make('invoice')
-                    ->label('Factura')
-                    ->view('filament.column-invoice'),
-                TextEntry::make('phone')
-                    ->label('Teléfono'),
-                TextEntry::make('address')
-                    ->label('Dirección'),
-                TextEntry::make('created_at')
-                    ->label('Fecha'),
+                Section::make('Pedido')->schema([
+                    TextEntry::make('status')
+                        ->label('Estado')
+                        ->badge(),
+                    TextEntry::make('total')
+                        ->label('Total')
+                        ->prefix('$')
+                        ->numeric(),
+                    TextEntry::make('invoice')
+                        ->label('Factura')
+                        ->formatStateUsing(fn (?string $state, Order $record): ?string => filled($state) ? $record->invoiceLabel() : null)
+                        ->url(fn (Order $record): ?string => filled($record->invoice) ? route('orders.invoice', ['name' => $record->invoice]) : null)
+                        ->openUrlInNewTab()
+                        ->placeholder('Sin factura'),
+                    TextEntry::make('created_at')
+                        ->label('Fecha')
+                        ->dateTime(),
+                ])->columns(['default' => 1, 'md' => 2, 'xl' => 4]),
+                Section::make('Entrega')->schema([
+                    TextEntry::make('phone')
+                        ->label('Teléfono de entrega'),
+                    TextEntry::make('address')
+                        ->label('Dirección de entrega'),
+                ])->columns(['default' => 1, 'md' => 2]),
+                Section::make('Pago')->schema([
+                    TextEntry::make('payment_status')
+                        ->label('Estado de pago')
+                        ->badge()
+                        ->state(fn (Order $record): ?PaymentStatus => $record->paymentStatus())
+                        ->placeholder('Sin pago'),
+                    TextEntry::make('payment_id')
+                        ->label('ID de pago')
+                        ->placeholder('—'),
+                ])->columns(['default' => 1, 'md' => 2]),
                 Section::make('Cliente')->schema([
                     TextEntry::make('user.name')
-                        ->label('Nombre Cliente'),
-                    TextEntry::make('user.phone')
-                        ->label('Teléfono Cliente'),
-                    TextEntry::make('user.address')
-                        ->label('Dirección Cliente'),
-                ])->columns('3'),
+                        ->label('Nombre'),
+                    TextEntry::make('user.email')
+                        ->label('Correo'),
+                ])->columns(['default' => 1, 'md' => 2]),
                 Section::make('Personal Comprana')->schema([
                     TextEntry::make('dispatcher.name')
-                        ->label('Nombre Despachador'),
+                        ->label('Despachador')
+                        ->placeholder('Sin asignar'),
                     TextEntry::make('delivery.name')
-                        ->label('Nombre Repartidor'),
-                ])->columns('2'),
-
+                        ->label('Repartidor')
+                        ->placeholder('Sin asignar'),
+                ])->columns(['default' => 1, 'md' => 2]),
             ]);
     }
 
@@ -73,7 +94,10 @@ class OrderResource extends Resource
             ->components([
                 Select::make('status')
                     ->label('Estado')
-                    ->options(OrderStatus::class)
+                    ->options(fn (Order $record): array => $record->statusOptions())
+                    ->disableOptionWhen(fn (string $value, Order $record): bool => $value === $record->status->value)
+                    ->in(fn (Select $component): array => array_keys($component->getEnabledOptions()))
+                    ->helperText('Solo puedes avanzar al siguiente estado del pedido.')
                     ->required(),
             ]);
     }
@@ -91,20 +115,18 @@ class OrderResource extends Resource
                 TextColumn::make('payment_status')
                     ->label('Estado de pago')
                     ->badge()
-                    ->formatStateUsing(fn (?string $state): string => Order::paymentStatusLabelFor($state))
-                    ->color(fn (Order $record): string => match ($record->payment_status) {
-                        'approved' => 'success',
-                        'pending', 'in_process', 'in_mediation' => 'warning',
-                        'rejected', 'cancelled', 'charged_back' => 'danger',
-                        'refunded' => 'info',
-                        default => 'gray',
-                    }),
+                    ->state(fn (Order $record): ?PaymentStatus => $record->paymentStatus())
+                    ->color(fn (?PaymentStatus $state): string => $state?->getColor() ?? 'gray')
+                    ->placeholder('Sin pago'),
                 TextColumn::make('total')
                     ->prefix('$')
                     ->numeric(),
-                ViewColumn::make('invoice')
+                TextColumn::make('invoice')
                     ->label('Factura')
-                    ->view('filament.column-invoice'),
+                    ->formatStateUsing(fn (?string $state, Order $record): ?string => filled($state) ? $record->invoiceLabel() : null)
+                    ->url(fn (Order $record): ?string => filled($record->invoice) ? route('orders.invoice', ['name' => $record->invoice]) : null)
+                    ->openUrlInNewTab()
+                    ->placeholder('Sin factura'),
                 TextColumn::make('user.name')
                     ->label('Cliente')
                     ->searchable(),
@@ -112,10 +134,10 @@ class OrderResource extends Resource
                     ->label('Fecha')
                     ->since(),
                 TextColumn::make('address')
-                    ->label('Dirección')
+                    ->label('Dirección de entrega')
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('phone')
-                    ->label('Teléfono')
+                    ->label('Teléfono de entrega')
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('dispatcher.name')
                     ->label('Despachador')
@@ -127,35 +149,33 @@ class OrderResource extends Resource
                     ->toggleable(isToggledHiddenByDefault: true),
 
             ])
-            ->filters([
-                //
-            ])
             ->recordActions([
                 ActionGroup::make([
-                    ViewAction::make(),
+                    ViewAction::make()
+                        ->modalWidth(Width::FiveExtraLarge),
                     EditAction::make()
                         ->using(function (Order $record, array $data): Model {
+                            $target = OrderStatus::tryFrom((string) ($data['status'] ?? ''));
+
+                            if (! $target || ! $record->status->canTransitionTo($target)) {
+                                throw ValidationException::withMessages([
+                                    'status' => 'El estado seleccionado no es válido para este pedido.',
+                                ]);
+                            }
+
                             $user = Auth::user();
 
-                            if ($user->isDispatcher()) {
+                            if ($user->isDispatcher() && $record->status === OrderStatus::Processing) {
                                 $data['dispatcher_id'] = $user->id;
-                            } elseif ($user->isDelivery()) {
+                            }
+
+                            if ($user->isDelivery() && $record->status === OrderStatus::InTransit) {
                                 $data['delivery_id'] = $user->id;
                             }
 
                             $record->update($data);
 
                             return $record;
-                        })
-                        ->visible(function (Order $record) {
-                            $user = Auth::user();
-                            if ($user->isDispatcher()) {
-                                return $record->status === OrderStatus::Processing;
-                            } elseif ($user->isDelivery()) {
-                                return $record->status === OrderStatus::InTransit;
-                            }
-
-                            return false;
                         }),
                 ]),
             ]);
@@ -170,11 +190,13 @@ class OrderResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        return static::getModel()::where('status', OrderStatus::Processing)->count();
+        $count = static::getModel()::where('status', OrderStatus::Processing)->count();
+
+        return $count === 0 ? null : (string) $count;
     }
 
     public static function getNavigationBadgeColor(): ?string
     {
-        return static::getModel()::where('status', OrderStatus::Processing)->count() == 0 ? 'gray' : 'primary';
+        return OrderStatus::Processing->getColor();
     }
 }

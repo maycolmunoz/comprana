@@ -13,7 +13,7 @@ class DemoUserSeeder extends Seeder
     public function run(): void
     {
         $users = [
-            ['email' => 'buyer@comprana.test', 'name' => 'Comprador Demo', 'phone' => '3001234567', 'role' => null],
+            ['email' => 'comprador@comprana.test', 'name' => 'Comprador Demo', 'phone' => '3001234567', 'role' => null],
             ['email' => 'despachador@comprana.test', 'name' => 'Despachador Demo', 'phone' => '3001234568', 'role' => 'despachador'],
             ['email' => 'repartidor@comprana.test', 'name' => 'Repartidor Demo', 'phone' => '3001234569', 'role' => 'repartidor'],
         ];

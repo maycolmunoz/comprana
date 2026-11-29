@@ -9,6 +9,6 @@ it('counts orders using the enum values', function () {
     Order::factory()->create(['status' => OrderStatus::Processing]);
 
     Livewire::test(OrderOverview::class)
-        ->assertSeeHtmlInOrder(['Pedidos pendientes', '1'])
+        ->assertSeeHtmlInOrder(['Pedidos en proceso', '1'])
         ->assertSeeHtmlInOrder(['Pedidos enviados', '0']);
 });

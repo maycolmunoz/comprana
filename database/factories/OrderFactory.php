@@ -31,4 +31,14 @@ class OrderFactory extends Factory
             'invoice' => 'INV-'.$this->faker->unique()->numberBetween(1000, 9999),
         ];
     }
+
+    /**
+     * Indicate that the order's payment has been approved.
+     */
+    public function paid(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'payment_status' => 'approved',
+        ]);
+    }
 }

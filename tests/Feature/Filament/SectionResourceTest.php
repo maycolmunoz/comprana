@@ -60,3 +60,18 @@ it('can edit a section', function () {
         'name' => 'Updated Name',
     ]);
 });
+
+it('rejects a duplicate section name', function () {
+    $permission = Permission::create(['name' => 'Create:Section']);
+    $this->user->roles()->first()->givePermissionTo($permission);
+
+    Section::create(['name' => 'Existing Section']);
+
+    actingAs($this->user);
+
+    Livewire::test(ManageSections::class)
+        ->callAction('create', [
+            'name' => 'Existing Section',
+        ])
+        ->assertHasActionErrors(['name']);
+});

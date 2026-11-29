@@ -5,6 +5,7 @@ namespace App\Filament\Widgets;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
+use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
@@ -18,18 +19,15 @@ class StatsOverview extends BaseWidget
     {
         return [
             Stat::make('Pedidos', Order::count())
-                ->description('Total de pedidos')
-                ->descriptionIcon('heroicon-m-document')
+                ->descriptionIcon(Heroicon::OutlinedDocument)
                 ->color('primary'),
 
             Stat::make('Productos', Product::count())
-                ->description('Total de productos')
-                ->descriptionIcon('heroicon-m-circle-stack')
+                ->descriptionIcon(Heroicon::OutlinedCircleStack)
                 ->color('primary'),
 
             Stat::make('Usuarios', User::count())
-                ->description('Total de usuarios')
-                ->descriptionIcon('heroicon-m-user-group')
+                ->descriptionIcon(Heroicon::OutlinedUserGroup)
                 ->color('primary'),
         ];
     }
