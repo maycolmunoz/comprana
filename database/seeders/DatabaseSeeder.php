@@ -21,8 +21,9 @@ class DatabaseSeeder extends Seeder
 
         Product::factory(40)
             ->make()
-            ->each(function ($product) use ($sectionIds) {
+            ->each(function (Product $product, int $index) use ($sectionIds): void {
                 $product->section_id = $sectionIds[array_rand($sectionIds)];
+                $product->stock = in_array($index, [4, 17, 30], true) ? 0 : $product->stock;
                 $product->save();
             });
 

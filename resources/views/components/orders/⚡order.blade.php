@@ -1,7 +1,9 @@
 <?php
 
+use App\Models\Cart;
 use App\Models\Order as ModelsOrder;
 use App\Models\Product;
+use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Locked;
@@ -11,25 +13,25 @@ use Livewire\Component;
 new class extends Component
 {
     #[Locked]
-    public $user;
+    public User $user;
 
     #[Validate('required|min:10|max:10')]
-    public $phone = '';
+    public string $phone = '';
 
     #[Validate('required|min:5|max:255')]
-    public $address = '';
+    public string $address = '';
 
     #[Locked]
-    public $cart;
+    public Cart $cart;
 
-    public function mount()
+    public function mount(): void
     {
         $this->user = Auth::user();
         $this->phone = $this->user->phone;
         $this->address = $this->user->address;
     }
 
-    public function placeOrder()
+    public function placeOrder(): void
     {
         $this->validate();
 

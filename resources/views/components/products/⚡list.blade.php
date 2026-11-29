@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Product;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
@@ -12,23 +13,23 @@ new class extends Component
     use WithPagination;
 
     #[Url]
-    public $search = '';
+    public string $search = '';
 
     #[Url]
-    public $section = '';
+    public string $section = '';
 
     #[Url]
-    public $order = 'asc';
+    public string $order = 'asc';
 
     #[On('search')]
-    public function updateSearch(string $value)
+    public function updateSearch(string $value): void
     {
         $this->search = $value;
         $this->resetPage();
     }
 
     #[Computed]
-    public function products()
+    public function products(): LengthAwarePaginator
     {
         $query = Product::search($this->search)->with('section:id,name');
 

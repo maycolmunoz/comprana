@@ -78,7 +78,7 @@
                     ver el estado de tu pedido.
                 </p>
 
-                @if (in_array($order->payment_status, ['rejected', 'cancelled'], true))
+                @if ($order->hasPaymentStatus(\App\Enums\PaymentStatus::Rejected, \App\Enums\PaymentStatus::Cancelled))
                     <div class="border-error/20 bg-error/5 mb-6 rounded-2xl border p-4" role="alert">
                         <p class="text-sm font-bold">
                             Tu último pago fue {{ $order->payment_status === 'rejected' ? 'rechazado' : 'cancelado' }}.

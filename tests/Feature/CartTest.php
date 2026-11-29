@@ -6,6 +6,14 @@ use Livewire\Livewire;
 
 use function Pest\Laravel\actingAs;
 
+it('gives every new user eight carts with the first one active', function () {
+    $user = User::factory()->create();
+
+    expect($user->carts()->count())->toBe(8)
+        ->and($user->carts()->where('active', true)->count())->toBe(1)
+        ->and($user->activeCart->name)->toBe('Carrito 1');
+});
+
 it('calculates the cart total from quantities and prices', function () {
     $user = User::factory()->create();
     $cart = $user->carts()->first();
@@ -62,20 +70,21 @@ it('does not rename another user cart', function () {
 
 it('keeps only one active cart', function () {
     $user = User::factory()->create();
-    $carts = $user->carts()->orderBy('id')->get();
+    $first = $user->carts()->first();
+    $second = $user->carts()->create(['name' => 'Carrito 2', 'active' => false]);
 
     actingAs($user);
 
-    Livewire::test('carts.list')->call('activateCart', $carts[1]->id);
+    Livewire::test('carts.list')->call('activateCart', $second->id);
 
-    expect($carts[0]->fresh()->active)->toBeFalse()
-        ->and($carts[1]->fresh()->active)->toBeTrue();
+    expect($first->fresh()->active)->toBeFalse()
+        ->and($second->fresh()->active)->toBeTrue();
 });
 
 it('does not activate another user cart', function () {
     $owner = User::factory()->create();
     $other = User::factory()->create();
-    $ownerCart = $owner->carts()->orderBy('id')->get()[1];
+    $ownerCart = $owner->carts()->create(['name' => 'Carrito 2', 'active' => false]);
 
     actingAs($other);
 
@@ -127,4 +136,14 @@ it('rejects a quantity below one', function () {
         ->set('quantity', 0)
         ->call('updateQuantity')
         ->assertHasErrors(['quantity']);
+});
+
+it('forbids opening another user cart', function () {
+    $owner = User::factory()->create();
+    $other = User::factory()->create();
+    $cart = $owner->carts()->first();
+
+    actingAs($other);
+
+    $this->get(route('carts.show', $cart))->assertForbidden();
 });

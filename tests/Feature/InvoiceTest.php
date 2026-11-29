@@ -1,6 +1,6 @@
 <?php
 
-use App\Events\CreateOrderEvent;
+use App\Events\OrderPaid;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
@@ -25,7 +25,7 @@ it('names the invoice with the order number and date', function () {
         'created_at' => '2026-11-28 09:31:00',
     ]);
 
-    CreateOrderEvent::dispatch([
+    OrderPaid::dispatch([
         [
             'id' => (string) $product->id,
             'title' => $product->name,
@@ -69,7 +69,7 @@ it('keeps long content inside the receipt and paginates', function () {
         'unit_price' => 1250000,
     ]);
 
-    CreateOrderEvent::dispatch($items, $order);
+    OrderPaid::dispatch($items, $order);
 
     $order->refresh();
 
@@ -79,6 +79,20 @@ it('keeps long content inside the receipt and paginates', function () {
 
     expect(substr($pdf, 0, 4))->toBe('%PDF')
         ->and(preg_match_all('/\/Type \/Page\b/', $pdf))->toBeGreaterThan(1);
+});
+
+it('returns not found when the invoice file is missing', function () {
+    Storage::fake('invoices');
+
+    $buyer = User::factory()->create();
+    $order = Order::factory()->create([
+        'customer_id' => $buyer->id,
+        'invoice' => 'missing.pdf',
+    ]);
+
+    actingAs($buyer)
+        ->get(route('orders.invoice', ['name' => $order->invoice]))
+        ->assertNotFound();
 });
 
 it('serves an invoice with a descriptive filename', function () {

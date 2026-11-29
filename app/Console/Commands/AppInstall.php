@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Models\Product;
 use BezhanSalleh\FilamentShield\Support\Utils;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Model;
@@ -33,7 +34,7 @@ class AppInstall extends Command
     /**
      * Execute the console command.
      */
-    public function handle()
+    public function handle(): int
     {
         $this->info('🚀 Starting Installation...');
 
@@ -50,6 +51,8 @@ class AppInstall extends Command
         $this->createAdminUser();
 
         $this->info('🎉 Super panel installation completed successfully!');
+
+        return self::SUCCESS;
     }
 
     /**
@@ -57,6 +60,12 @@ class AppInstall extends Command
      */
     protected function createKey(): void
     {
+        if (filled(config('app.key'))) {
+            $this->info('🔑 Application key already exists; skipping.');
+
+            return;
+        }
+
         $this->info('🔑 Generating application key...');
 
         Artisan::call('key:generate', [], $this->getOutput());
@@ -79,8 +88,14 @@ class AppInstall extends Command
     /**
      * Run database seeders.
      */
-    protected function runSeeder()
+    protected function runSeeder(): void
     {
+        if (Product::exists()) {
+            $this->warn('⚠️ Products already exist; skipping demo seeders.');
+
+            return;
+        }
+
         $this->info('⚙️ Running database seeders...');
         Artisan::call('db:seed', [], $this->getOutput());
 
@@ -94,7 +109,7 @@ class AppInstall extends Command
     /**
      * Create storage directory.
      */
-    private function storageLink()
+    private function storageLink(): void
     {
         if (file_exists(public_path('storage'))) {
             return;

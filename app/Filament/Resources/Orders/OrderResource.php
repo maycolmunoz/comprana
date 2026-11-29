@@ -81,9 +81,11 @@ class OrderResource extends Resource
                 ])->columns(['default' => 1, 'md' => 2]),
                 Section::make('Cliente')->schema([
                     TextEntry::make('user.name')
-                        ->label('Nombre'),
+                        ->label('Nombre')
+                        ->placeholder('Cliente eliminado'),
                     TextEntry::make('user.email')
-                        ->label('Correo'),
+                        ->label('Correo')
+                        ->placeholder('—'),
                 ])->columns(['default' => 1, 'md' => 2]),
                 Section::make('Personal Comprana')->schema([
                     TextEntry::make('dispatcher.name')
@@ -144,7 +146,8 @@ class OrderResource extends Resource
                     ->placeholder('Sin factura'),
                 TextColumn::make('user.name')
                     ->label('Cliente')
-                    ->searchable(),
+                    ->searchable()
+                    ->placeholder('Cliente eliminado'),
                 TextColumn::make('created_at')
                     ->label('Fecha')
                     ->since(),

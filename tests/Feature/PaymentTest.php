@@ -19,8 +19,10 @@ beforeEach(function () {
     ]);
 });
 
-function mpSignature(string $dataId, string $requestId, string $ts = '1234567890'): string
+function mpSignature(string $dataId, string $requestId, ?string $ts = null): string
 {
+    $ts ??= (string) now()->timestamp;
+
     $canonical = "id:{$dataId};request-id:{$requestId};ts:{$ts};";
 
     return "ts={$ts},v1=".hash_hmac('sha256', $canonical, config('services.mercadopago.webhook_secret'));
@@ -177,6 +179,28 @@ it('sends back urls when the app url is public', function () {
         && $request['auto_return'] === 'approved');
 });
 
+it('uses the sandbox checkout url when the access token is a test token', function () {
+    config(['services.mercadopago.token' => 'TEST-123']);
+
+    $buyer = User::factory()->create();
+    $order = orderForCart($buyer, cartWithProduct($buyer));
+
+    Http::preventStrayRequests();
+    Http::fake([
+        'api.mercadopago.com/checkout/preferences' => Http::response([
+            'init_point' => 'https://production.test/checkout',
+            'sandbox_init_point' => 'https://sandbox.test/checkout',
+        ]),
+    ]);
+
+    $this->withoutVite();
+
+    actingAs($buyer)
+        ->get(route('orders.pay', ['order' => $order]))
+        ->assertOk()
+        ->assertSee('https://sandbox.test/checkout', false);
+});
+
 it('marks an order as paid and generates the invoice from a signed webhook', function () {
     Storage::fake('invoices');
 
@@ -267,6 +291,35 @@ it('rejects a webhook with an invalid signature', function () {
     ], [
         'x-signature' => 'ts=123,v1=invalid',
         'x-request-id' => 'request-123',
+    ])->assertUnauthorized();
+
+    expect($order->fresh()->payment_id)->toBeNull();
+});
+
+it('rejects a webhook signature older than the allowed window', function () {
+    Http::preventStrayRequests();
+    Http::fake([
+        'api.mercadopago.com/v1/payments/123' => Http::response([
+            'id' => 123,
+            'status' => 'approved',
+            'external_reference' => '1',
+            'transaction_amount' => 1000,
+        ]),
+    ]);
+
+    $order = Order::factory()->create([
+        'total' => 1000,
+        'invoice' => null,
+    ]);
+
+    $requestId = 'request-123';
+
+    $this->post(route('webhooks'), [
+        'type' => 'payment',
+        'data' => ['id' => '123'],
+    ], [
+        'x-signature' => mpSignature('123', $requestId, (string) (now()->timestamp - 301)),
+        'x-request-id' => $requestId,
     ])->assertUnauthorized();
 
     expect($order->fresh()->payment_id)->toBeNull();
@@ -502,7 +555,7 @@ it('forbids downloading another user invoice', function () {
 
     actingAs($other)
         ->get(route('orders.invoice', ['name' => $order->invoice]))
-        ->assertNotFound();
+        ->assertForbidden();
 });
 
 it('syncs an approved payment when the webhook and redirect were missed', function () {
@@ -949,24 +1002,6 @@ it('shows a clear error when the order has no items and no cart to recover', fun
         ->get(route('orders.pay', ['order' => $order]))
         ->assertOk()
         ->assertSeeText('No pudimos recuperar los productos');
-});
-
-it('snapshots the cart items from the legacy pay route', function () {
-    $buyer = User::factory()->create();
-    $cart = cartWithProduct($buyer, 2, 1000);
-    $order = Order::factory()->create([
-        'customer_id' => $buyer->id,
-        'total' => 2000,
-        'items' => null,
-        'invoice' => null,
-        'payment_status' => null,
-    ]);
-
-    actingAs($buyer)
-        ->get(route('orders.pay.legacy', ['id' => $cart->id, 'order' => $order]))
-        ->assertRedirect(route('orders.pay', ['order' => $order]));
-
-    expect($order->fresh()->items)->toHaveCount(1);
 });
 
 it('allows a refunded payment to update an approved order', function () {

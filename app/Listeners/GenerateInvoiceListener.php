@@ -2,12 +2,13 @@
 
 namespace App\Listeners;
 
-use App\Events\CreateOrderEvent;
+use App\Events\OrderPaid;
 use App\Models\Order;
 use App\Models\Product;
 use Codedge\Fpdf\Fpdf\Fpdf;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Throwable;
 
 class GenerateInvoiceListener
 {
@@ -36,7 +37,7 @@ class GenerateInvoiceListener
     /**
      * Handle the event.
      */
-    public function handle(CreateOrderEvent $event): void
+    public function handle(OrderPaid $event): void
     {
         $order = $event->order;
 
@@ -55,15 +56,22 @@ class GenerateInvoiceListener
 
         $this->firstPage($order);
 
-        $total = $this->drawItems($event->products, $order);
+        $total = $this->drawItems($event->items, $order);
 
         $this->drawTotals($order, $order->total ?? $total);
 
-        Storage::disk('invoices')->put($invoiceName, $this->pdf->Output('S'));
+        try {
+            Storage::disk('invoices')->put($invoiceName, $this->pdf->Output('S'));
 
-        $order->update(['invoice' => $invoiceName]);
+            DB::transaction(function () use ($order, $event, $invoiceName): void {
+                $order->update(['invoice' => $invoiceName]);
+                $this->decrementStock($order, $event->items);
+            });
+        } catch (Throwable $exception) {
+            Storage::disk('invoices')->delete($invoiceName);
 
-        $this->decrementStock($order, $event->products);
+            throw $exception;
+        }
     }
 
     private function firstPage(Order $order): void
@@ -346,33 +354,31 @@ class GenerateInvoiceListener
             ->all();
 
         // shortcut: un pago puede aprobarse sin stock y el faltante se gestiona a mano; reservar stock si se vuelve frecuente.
-        DB::transaction(function () use ($order, $products): void {
-            $shortages = [];
+        $shortages = [];
 
-            foreach ($products as $product) {
-                $model = filled($product['id'] ?? null)
-                    ? Product::whereKey($product['id'])->lockForUpdate()->first()
-                    : null;
+        foreach ($products as $product) {
+            $productId = $product['id'] ?? null;
 
-                $model ??= Product::where('name', $product['title'] ?? null)->lockForUpdate()->first();
+            $model = filled($productId)
+                ? Product::whereKey($productId)->lockForUpdate()->first()
+                : Product::where('name', $product['title'] ?? null)->lockForUpdate()->first();
 
-                $requested = (int) ($product['quantity'] ?? 0);
-                $available = $model?->stock ?? 0;
+            $requested = (int) ($product['quantity'] ?? 0);
+            $available = $model?->stock ?? 0;
 
-                if ($model === null || $available < $requested) {
-                    $shortages[] = [
-                        'title' => (string) ($product['title'] ?? $model?->name ?? 'Producto'),
-                        'requested' => $requested,
-                        'available' => $available,
-                    ];
-                }
-
-                if ($model !== null && $available > 0 && $requested > 0) {
-                    $model->decrement('stock', min($requested, $available));
-                }
+            if ($model === null || $available < $requested) {
+                $shortages[] = [
+                    'title' => (string) ($product['title'] ?? $model?->name ?? 'Producto'),
+                    'requested' => $requested,
+                    'available' => $available,
+                ];
             }
 
-            $order->update(['stock_shortage' => $shortages ?: null]);
-        });
+            if ($model !== null && $available > 0 && $requested > 0) {
+                $model->decrement('stock', min($requested, $available));
+            }
+        }
+
+        $order->update(['stock_shortage' => $shortages ?: null]);
     }
 }

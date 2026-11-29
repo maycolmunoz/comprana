@@ -18,7 +18,7 @@ return new class extends Migration
                 'status',
                 array_column(OrderStatus::cases(), 'value')
             )->default(OrderStatus::Processing->value);
-            $table->decimal('total', 14, 2)->nullable();
+            $table->unsignedBigInteger('total')->nullable();
             $table->json('items')->nullable();
             $table->json('stock_shortage')->nullable();
             $table->string('invoice')->nullable();
@@ -28,18 +28,19 @@ return new class extends Migration
             $table->string('payment_status')->nullable();
 
             $table->foreignId('customer_id')
+                ->nullable()
                 ->constrained('users')
-                ->cascadeOnDelete();
+                ->nullOnDelete();
 
             $table->foreignId('dispatcher_id')
                 ->nullable()
                 ->constrained('users')
-                ->cascadeOnDelete();
+                ->nullOnDelete();
 
             $table->foreignId('delivery_id')
                 ->nullable()
                 ->constrained('users')
-                ->cascadeOnDelete();
+                ->nullOnDelete();
 
             $table->timestamps();
         });

@@ -55,7 +55,7 @@ new class extends Component
             return;
         }
 
-        $this->authorize('author', $cart);
+        $this->authorize('view', $cart);
         $cart->products()->detach();
 
         $this->dispatch('notification', 'Se vació el carrito');

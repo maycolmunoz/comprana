@@ -16,7 +16,7 @@ return new class extends Migration
             $table->string('name', 100)->unique();
             $table->text('description');
             $table->unsignedInteger('stock');
-            $table->decimal('price', 10, 2);
+            $table->unsignedInteger('price');
             $table->json('images')->nullable();
 
             $table->foreignId('section_id')

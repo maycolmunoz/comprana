@@ -106,22 +106,25 @@ class Order extends Model
         return $this->paymentStatus() === PaymentStatus::Approved;
     }
 
+    public function hasPaymentStatus(PaymentStatus ...$statuses): bool
+    {
+        return in_array($this->paymentStatus(), $statuses, true);
+    }
+
     public function isPaymentPending(): bool
     {
         return filled($this->payment_id)
-            && in_array($this->paymentStatus(), [PaymentStatus::Pending, PaymentStatus::InProcess], true);
+            && $this->hasPaymentStatus(PaymentStatus::Pending, PaymentStatus::InProcess);
     }
 
     public function canRetryPayment(): bool
     {
-        $status = $this->paymentStatus();
-
-        if (in_array($status, [PaymentStatus::Pending, PaymentStatus::InProcess], true)) {
+        if ($this->hasPaymentStatus(PaymentStatus::Pending, PaymentStatus::InProcess)) {
             return blank($this->payment_id);
         }
 
-        return $this->payment_status === null
-            || in_array($status, [PaymentStatus::Rejected, PaymentStatus::Cancelled], true);
+        return blank($this->payment_status)
+            || $this->hasPaymentStatus(PaymentStatus::Rejected, PaymentStatus::Cancelled);
     }
 
     public function paymentStatusLabel(): string

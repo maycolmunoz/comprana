@@ -2,6 +2,7 @@
 
 use App\Models\Order;
 use App\Services\MercadoPagoService;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Url;
@@ -13,14 +14,14 @@ new class extends Component
     use WithPagination;
 
     #[Url()]
-    public $status = '';
+    public string $status = '';
 
     public bool $showDetailsModal = false;
 
     public ?int $selectedOrderId = null;
 
     #[Computed()]
-    public function orders()
+    public function orders(): LengthAwarePaginator
     {
         $query = Order::where('customer_id', Auth::user()->id)->orderBy('id', 'desc');
 
@@ -151,7 +152,9 @@ new class extends Component
                 <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                     <div class="min-w-0 flex-1">
                         <h2 class="text-xl font-black tracking-tighter uppercase sm:text-2xl">Pedido realizado</h2>
-                        <p class="text-base-content/60 mt-2 line-clamp-2 text-xs leading-relaxed font-bold break-words">{{ $order->address }}</p>
+                        <p class="text-base-content/60 mt-2 line-clamp-2 text-xs leading-relaxed font-bold break-words">
+                            {{ $order->address }}
+                        </p>
                         <p class="text-base-content/40 mt-0.5 text-[10px] font-normal">{{ $order->phone }}</p>
                     </div>
                     <div class="shrink-0 sm:text-right">

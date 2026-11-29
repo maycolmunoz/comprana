@@ -59,7 +59,6 @@ El proyecto requiere configurar las siguientes variables en el archivo `.env`:
 | :--- | :--- |
 | `DB_*` | Configuración de la base de datos (MySQL/MariaDB). |
 | `MAIL_*` | Configuración para el envío de correos (Mailpit en desarrollo con Sail). |
-| `MP_PUBLIC_KEY` | Llave pública de tu aplicación en [Mercado Pago](https://www.mercadopago.com.mx/developers/es/docs/sdks-library/server-side/php). |
 | `MP_ACCESS_TOKEN` | Token de acceso de tu aplicación en Mercado Pago. |
 
 ---
@@ -68,13 +67,13 @@ El proyecto requiere configurar las siguientes variables en el archivo `.env`:
 
 ### Comandos Personalizados
 
-*   `php artisan app:install`: Realiza todo el setup inicial interactivo (migraciones, seeders, roles, admin).
+*   `php artisan app:install`: Realiza todo el setup inicial interactivo (migraciones, seeders, roles, admin). Es seguro repetirlo: conserva la `APP_KEY` y no vuelve a sembrar productos si ya existen.
 *   `php artisan boost:install`: Configura Laravel Boost para tu agente de IA preferido (guías, skills y MCP).
 *   `php artisan model:prune --model=App\Models\Order`: Elimina órdenes sin pago registradas hace más de un mes (programado mensualmente).
 
 ### 🧪 Pruebas (Testing)
 
-El proyecto utiliza **PHPUnit** para garantizar la estabilidad del código. Para ejecutar la suite completa:
+El proyecto utiliza **Pest** para garantizar la estabilidad del código. Para ejecutar la suite completa:
 
 ```bash
 ./vendor/bin/sail artisan test

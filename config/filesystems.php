@@ -48,6 +48,7 @@ return [
             'driver' => 'local',
             'root' => storage_path('app/invoices'),
             'visibility' => 'private',
+            'throw' => true,
         ],
 
         's3' => [

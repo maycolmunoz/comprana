@@ -33,4 +33,11 @@ class ProductFactory extends Factory
             'stock' => rand(100, 1000),
         ];
     }
+
+    public function outOfStock(): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'stock' => 0,
+        ]);
+    }
 }

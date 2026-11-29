@@ -31,6 +31,16 @@ class DemoUserSeeder extends Seeder
                 ]
             );
 
+            foreach (range(1, 8) as $number) {
+                $user->carts()->firstOrCreate(
+                    ['name' => 'Carrito '.$number],
+                    ['active' => $number === 1]
+                );
+            }
+
+            $user->carts()->update(['active' => false]);
+            $user->carts()->where('name', 'Carrito 1')->update(['active' => true]);
+
             if ($role !== null) {
                 $user->assignRole($role);
             }

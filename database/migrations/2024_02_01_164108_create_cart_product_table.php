@@ -23,7 +23,7 @@ return new class extends Migration
                 ->constrained()
                 ->cascadeOnDelete();
 
-            $table->timestamps();
+            $table->unique(['cart_id', 'product_id']);
         });
     }
 

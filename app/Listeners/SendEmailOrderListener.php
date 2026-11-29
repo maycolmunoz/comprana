@@ -2,24 +2,23 @@
 
 namespace App\Listeners;
 
-use App\Events\CreateOrderEvent;
+use App\Events\OrderPaid;
 use App\Notifications\OrderEmailNotification;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
-class SendEmailOrderListener
+class SendEmailOrderListener implements ShouldQueue
 {
-    /**
-     * Create the event listener.
-     */
-    public function __construct()
+    public function handle(OrderPaid $event): void
     {
-        //
-    }
-
-    /**
-     * Handle the event.
-     */
-    public function handle(CreateOrderEvent $event): void
-    {
-        // $event->order->user->notify(new OrderEmailNotification($event->order));
+        try {
+            $event->order->customer?->notify(new OrderEmailNotification($event->order));
+        } catch (Throwable $exception) {
+            Log::warning('Could not send the order notification.', [
+                'order_id' => $event->order->id,
+                'reason' => $exception->getMessage(),
+            ]);
+        }
     }
 }

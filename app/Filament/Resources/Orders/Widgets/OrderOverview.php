@@ -11,26 +11,23 @@ class OrderOverview extends BaseWidget
 {
     protected function getStats(): array
     {
-        return [
-            Stat::make('Pedidos en proceso', Order::where('status', OrderStatus::Processing)->count())
-                ->description(OrderStatus::Processing->getLabel())
-                ->descriptionIcon(OrderStatus::Processing->getFilamentIcon())
-                ->color(OrderStatus::Processing->getColor()),
+        $counts = Order::query()
+            ->selectRaw('status, count(*) as aggregate')
+            ->groupBy('status')
+            ->pluck('aggregate', 'status');
 
-            Stat::make('Pedidos enviados', Order::where('status', OrderStatus::InTransit)->count())
-                ->description(OrderStatus::InTransit->getLabel())
-                ->descriptionIcon(OrderStatus::InTransit->getFilamentIcon())
-                ->color(OrderStatus::InTransit->getColor()),
-
-            Stat::make('Pedidos completados', Order::where('status', OrderStatus::Delivered)->count())
-                ->description(OrderStatus::Delivered->getLabel())
-                ->descriptionIcon(OrderStatus::Delivered->getFilamentIcon())
-                ->color(OrderStatus::Delivered->getColor()),
-
-            Stat::make('Pedidos incompletos', Order::where('status', OrderStatus::NotDelivered)->count())
-                ->description(OrderStatus::NotDelivered->getLabel())
-                ->descriptionIcon(OrderStatus::NotDelivered->getFilamentIcon())
-                ->color(OrderStatus::NotDelivered->getColor()),
+        $labels = [
+            OrderStatus::Processing->value => 'Pedidos en proceso',
+            OrderStatus::InTransit->value => 'Pedidos enviados',
+            OrderStatus::Delivered->value => 'Pedidos completados',
+            OrderStatus::NotDelivered->value => 'Pedidos incompletos',
         ];
+
+        return collect(OrderStatus::cases())
+            ->map(fn (OrderStatus $status): Stat => Stat::make($labels[$status->value], $counts[$status->value] ?? 0)
+                ->description($status->getLabel())
+                ->descriptionIcon($status->getFilamentIcon())
+                ->color($status->getColor()))
+            ->all();
     }
 }

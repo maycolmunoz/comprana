@@ -3,19 +3,17 @@
 namespace App\Http\Controllers;
 
 use App\Models\Section;
-use Illuminate\Support\Facades\Cache;
+use Illuminate\View\View;
 
 class ProductController extends Controller
 {
     /**
      * Display a listing of the resource.
      */
-    public function index()
+    public function index(): View
     {
-        $sections = Cache::remember('sections', now()->addDay(), fn () => Section::get('name'));
-
         return view('products.index', [
-            'sections' => $sections,
+            'sections' => Section::orderBy('name')->get(['name']),
         ]);
     }
 }

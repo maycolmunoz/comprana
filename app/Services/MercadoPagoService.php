@@ -2,7 +2,7 @@
 
 namespace App\Services;
 
-use App\Events\CreateOrderEvent;
+use App\Events\OrderPaid;
 use App\Models\Order;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -121,6 +121,10 @@ class MercadoPagoService
             return false;
         }
 
+        if (! is_numeric($ts) || abs(time() - (int) $ts) > 300) {
+            return false;
+        }
+
         $canonical = "id:{$dataId};request-id:{$requestId};ts:{$ts};";
 
         return hash_equals(hash_hmac('sha256', $canonical, $secret), $v1);
@@ -178,16 +182,22 @@ class MercadoPagoService
         });
 
         if ($shouldCreateInvoice) {
-            Cache::lock("mp-order-invoice-{$order->id}", 30)->block(5, function () use ($order, $payment) {
-                if (blank($order->fresh()->invoice)) {
-                    $items = filled($order->items)
-                        ? $order->items
-                        : ($payment['additional_info']['items'] ?? []);
-
-                    CreateOrderEvent::dispatch($items, $order);
-                }
-            });
+            $this->ensureInvoice($order);
         }
+    }
+
+    /**
+     * Generate the invoice once for a paid order that does not have one yet.
+     */
+    private function ensureInvoice(Order $order): void
+    {
+        Cache::lock("mp-order-invoice-{$order->id}", 30)->block(5, function () use ($order): void {
+            $order->refresh();
+
+            if (blank($order->invoice) && filled($order->items)) {
+                OrderPaid::dispatch($order->items, $order);
+            }
+        });
     }
 
     /**
@@ -195,7 +205,16 @@ class MercadoPagoService
      */
     public function syncPayment(Order $order): ?string
     {
-        if ($order->payment_status === 'approved') {
+        if ($order->isPaid()) {
+            try {
+                $this->ensureInvoice($order);
+            } catch (Throwable $exception) {
+                Log::warning('Could not generate the missing invoice for a paid order.', [
+                    'order_id' => $order->id,
+                    'reason' => $exception->getMessage(),
+                ]);
+            }
+
             return $order->payment_status;
         }
 

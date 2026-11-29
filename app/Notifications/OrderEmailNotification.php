@@ -36,19 +36,7 @@ class OrderEmailNotification extends Notification
     {
         return (new MailMessage)
             ->line('Pedido #'.$this->order->id)
-            ->action('Ver pedidos', url('/pedidos'))
+            ->action('Ver pedidos', route('orders.index'))
             ->line('Gracias por su compra. Su pedido está en proceso.');
-    }
-
-    /**
-     * Get the array representation of the notification.
-     *
-     * @return array<string, mixed>
-     */
-    public function toArray(object $notifiable): array
-    {
-        return [
-            //
-        ];
     }
 }

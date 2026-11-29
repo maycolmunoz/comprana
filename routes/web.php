@@ -13,8 +13,8 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 |
 | Here is where you can register web routes for your application. These
-| routes are loaded by the RouteServiceProvider and all of them will
-| be assigned to the "web" middleware group. Make something great!
+| routes are loaded by the application and assigned to the "web"
+| middleware group.
 |
 */
 Route::view('/', 'welcome');
@@ -33,8 +33,6 @@ Route::middleware('auth')->group(function () {
     Route::get('/carritos/{id}/ordenar', [OrderController::class, 'create'])->name('orders.create');
 
     Route::get('/pedidos/{order}/pagar', [OrderController::class, 'payOrder'])->name('orders.pay');
-
-    Route::get('/carritos/{id}/ordenar/{order}', [OrderController::class, 'legacyPayOrder'])->name('orders.pay.legacy');
 
     Route::get('/pedido/{order}/estado', [OrderController::class, 'orderComplete'])->name('orders.complete');
 

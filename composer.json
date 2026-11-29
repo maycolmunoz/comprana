@@ -1,25 +1,25 @@
 {
-    "name": "laravel/laravel",
+    "name": "maycolmunoz/comprana",
     "type": "project",
-    "description": "The skeleton application for the Laravel framework.",
+    "description": "Comprana: plataforma de comercio electrónico con Laravel, Livewire y Filament.",
     "keywords": [
         "laravel",
-        "framework"
+        "livewire",
+        "filament",
+        "ecommerce",
+        "mercado-pago"
     ],
     "license": "MIT",
     "require": {
-        "php": "^8.1",
+        "php": "^8.4",
         "bezhansalleh/filament-shield": "^4.0",
         "codedge/laravel-fpdf": "^1.12",
         "filament/filament": "^5.0",
         "guzzlehttp/guzzle": "^7.2",
         "laravel/framework": "^12.0",
-        "laravel/sanctum": "^4.0",
         "laravel/tinker": "^2.8",
         "livewire/livewire": "^4.0",
-        "maatwebsite/excel": "^4.0",
         "mercadopago/dx-php": "^3.0",
-        "pxlrbt/filament-excel": "^4.0",
         "robsontenorio/mary": "^2.7"
     },
     "require-dev": {
@@ -64,7 +64,10 @@
         ],
         "post-create-project-cmd": [
             "@php artisan key:generate --ansi"
-        ]
+        ],
+        "test": "@php artisan test --compact",
+        "format": "pint",
+        "lint": "pint --test"
     },
     "extra": {
         "laravel": {

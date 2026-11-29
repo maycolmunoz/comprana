@@ -3,15 +3,19 @@
 namespace App\Http\Controllers;
 
 use App\Enums\OrderStatus;
+use App\Enums\PaymentStatus;
 use App\Models\Cart;
 use App\Models\Order;
 use App\Models\Product;
 use App\Services\MercadoPagoService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\View\View;
 use RuntimeException;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Throwable;
 
 class OrderController extends Controller
@@ -19,7 +23,7 @@ class OrderController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index()
+    public function index(): View
     {
         return view('orders.index', [
             'orderStatuses' => OrderStatus::cases(),
@@ -29,19 +33,19 @@ class OrderController extends Controller
     /**
      * Show the form for creating a new resource.
      */
-    public function create($id)
+    public function create(int $id): View
     {
         $cart = Cart::findOrFail($id);
-        $this->authorize('author', $cart);
+        $this->authorize('view', $cart);
 
         return view('orders.create', [
             'cart' => $cart,
         ]);
     }
 
-    public function payOrder(Order $order, Request $request, MercadoPagoService $mercadopago)
+    public function payOrder(Order $order, Request $request, MercadoPagoService $mercadopago): View|RedirectResponse
     {
-        $this->authorize('author', $order);
+        $this->authorize('view', $order);
 
         if ($order->isPaid()) {
             return redirect()->route('orders.complete', ['order' => $order]);
@@ -66,22 +70,18 @@ class OrderController extends Controller
         }
 
         $shouldSync = blank($paymentId) && (
-            (in_array($order->payment_status, ['pending', 'in_process'], true) && blank($order->payment_id))
-            || in_array($order->payment_status, ['rejected', 'cancelled'], true)
-            || (in_array($order->payment_status, [null, 'rejected', 'cancelled'], true) && blank($order->items))
+            ($order->hasPaymentStatus(PaymentStatus::Pending, PaymentStatus::InProcess) && blank($order->payment_id))
+            || $order->hasPaymentStatus(PaymentStatus::Rejected, PaymentStatus::Cancelled)
+            || ((blank($order->payment_status) || $order->hasPaymentStatus(PaymentStatus::Rejected, PaymentStatus::Cancelled)) && blank($order->items))
         );
 
         if ($shouldSync) {
             $mercadopago->syncPayment($order);
         }
 
-        if ($order->canRetryPayment()) {
-            $this->backfillItemsFromActiveCart($order);
-        }
-
         if ($order->isPaid()
             || $order->isPaymentPending()
-            || in_array($order->payment_status, ['refunded', 'charged_back', 'in_mediation'], true)) {
+            || $order->hasPaymentStatus(PaymentStatus::Refunded, PaymentStatus::ChargedBack, PaymentStatus::InMediation)) {
             return redirect()->route('orders.complete', ['order' => $order]);
         }
 
@@ -111,7 +111,7 @@ class OrderController extends Controller
                 try {
                     $preference = $mercadopago->createPreference($order);
 
-                    $checkoutUrl = str_starts_with((string) config('services.mercadopago.key'), 'TEST-')
+                    $checkoutUrl = str_starts_with((string) config('services.mercadopago.token'), 'TEST-')
                         ? ($preference['sandbox_init_point'] ?? $preference['init_point'] ?? null)
                         : ($preference['init_point'] ?? $preference['sandbox_init_point'] ?? null);
 
@@ -130,37 +130,6 @@ class OrderController extends Controller
             'checkoutUrl' => $checkoutUrl,
             'error' => $error,
         ]);
-    }
-
-    public function legacyPayOrder($id, Order $order)
-    {
-        $cart = Cart::with('products')->findOrFail($id);
-
-        $this->authorize('author', $cart);
-        $this->authorize('author', $order);
-
-        if ($order->isPaid()) {
-            return redirect()->route('orders.complete', ['order' => $order]);
-        }
-
-        if (blank($order->items) && $cart->total() === (int) $order->total) {
-            $order->update(['items' => $cart->toOrderItems()]);
-        }
-
-        return redirect()->route('orders.pay', ['order' => $order]);
-    }
-
-    private function backfillItemsFromActiveCart(Order $order): void
-    {
-        if (filled($order->items)) {
-            return;
-        }
-
-        $cart = Auth::user()->activeCart()->with('products')->first();
-
-        if ($cart && $cart->total() === (int) $order->total) {
-            $order->update(['items' => $cart->toOrderItems()]);
-        }
     }
 
     /**
@@ -182,9 +151,9 @@ class OrderController extends Controller
             ->all();
     }
 
-    public function paymentStatus(Order $order, MercadoPagoService $mercadopago)
+    public function paymentStatus(Order $order, MercadoPagoService $mercadopago): JsonResponse
     {
-        $this->authorize('author', $order);
+        $this->authorize('view', $order);
 
         $status = $mercadopago->syncPayment($order);
 
@@ -208,7 +177,7 @@ class OrderController extends Controller
     /**
      * Display the specified resource.
      */
-    public function showInvoice(string $name)
+    public function showInvoice(string $name): BinaryFileResponse
     {
         $order = Order::where('invoice', $name)->first();
 
@@ -216,9 +185,9 @@ class OrderController extends Controller
             abort(404);
         }
 
-        $user = Auth::user();
+        $this->authorize('view', $order);
 
-        if ($order->customer_id !== $user->id && ! $user->can('ViewAny:Order')) {
+        if (! Storage::disk('invoices')->exists($order->invoice)) {
             abort(404);
         }
 
@@ -228,11 +197,13 @@ class OrderController extends Controller
         );
     }
 
-    public function orderComplete(Order $order, Request $request, MercadoPagoService $mercadopago)
+    public function orderComplete(Order $order, Request $request, MercadoPagoService $mercadopago): View
     {
-        $this->authorize('author', $order);
+        $this->authorize('view', $order);
 
-        if ($order->payment_status === 'approved') {
+        if ($order->isPaid()) {
+            $mercadopago->syncPayment($order);
+
             return view('orders.payComplete', [
                 'order' => $order,
                 'status' => 'approved',
