@@ -47,32 +47,16 @@ new class extends Component
         $this->showDetailsModal = true;
     }
 
-    public function verifyPayment(int $orderId, MercadoPagoService $mercadopago): void
+    public function syncPayments(MercadoPagoService $mercadopago): void
     {
-        $order = Order::where('customer_id', Auth::user()->id)->findOrFail($orderId);
-
-        $status = $mercadopago->syncPayment($order);
-
-        $message = match (true) {
-            $status === 'approved' => '¡Pago confirmado! Tu pedido ya está pagado.',
-            $order->isPaymentPending() => 'Mercado Pago está procesando el pago. Puedes revisar el estado cuando quieras.',
-            in_array($status, ['pending', 'in_process'], true) => 'Aún no registramos un pago. Puedes reintentar.',
-            $status === 'rejected' => 'El pago fue rechazado. Puedes reintentarlo.',
-            $status === 'cancelled' => 'El pago fue cancelado. Puedes reintentarlo.',
-            $status === 'refunded' => 'El pago fue reembolsado.',
-            $status === 'charged_back' => 'Mercado Pago reportó un contracargo. Contacta con soporte.',
-            $status === 'in_mediation' => 'El pago está en mediación. Contacta con soporte.',
-            default => 'Aún no registramos un pago. Puedes pagar ahora.',
-        };
+        $this->orders->getCollection()->each(fn (Order $order) => $mercadopago->syncPayment($order));
 
         unset($this->orders, $this->order);
-
-        $this->dispatch('notification', $message);
     }
 };
 ?>
 
-<div class="space-y-6">
+<div class="space-y-6" wire:init="syncPayments">
     <x-mary-modal wire:model="showDetailsModal" title="Detalles del pedido" class="backdrop-blur-xl">
         @if ($this->order)
             <div class="space-y-4">
@@ -128,16 +112,6 @@ new class extends Component
                     :link="route('orders.complete', ['order' => $this->order])"
                     label="Ver estado"
                     icon="o-clock"
-                    class="btn-ghost rounded-xl text-[10px] font-black tracking-widest uppercase"
-                />
-            @endif
-
-            @if ($this->order && ! $this->order->isPaid())
-                <x-mary-button
-                    label="Verificar pago"
-                    icon="o-arrow-path"
-                    wire:click="verifyPayment({{ $this->order->id }})"
-                    spinner="verifyPayment"
                     class="btn-ghost rounded-xl text-[10px] font-black tracking-widest uppercase"
                 />
             @endif
@@ -211,16 +185,6 @@ new class extends Component
                             label="Ver estado"
                             icon="o-clock"
                             class="btn-ghost btn-sm bg-base-content/5 rounded-xl text-[10px] font-black tracking-widest uppercase"
-                        />
-                    @endif
-
-                    @if (! $order->isPaid())
-                        <x-mary-button
-                            label="Verificar pago"
-                            icon="o-arrow-path"
-                            wire:click="verifyPayment({{ $order->id }})"
-                            spinner="verifyPayment"
-                            class="btn-ghost btn-sm bg-base-content/5 rounded-xl text-[10px] font-black tracking-widest uppercase hover:bg-red-600/10 hover:text-red-600"
                         />
                     @endif
 

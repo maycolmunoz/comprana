@@ -1,8 +1,10 @@
 <?php
 
 use App\Models\Order;
+use App\Models\Product;
 use App\Models\User;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 
 use function Pest\Laravel\actingAs;
@@ -71,21 +73,6 @@ it('does not show another user order details', function () {
         ->assertDontSee('Calle 99 #1-23');
 });
 
-it('does not verify the payment of another user order', function () {
-    $owner = User::factory()->create();
-    $other = User::factory()->create();
-    $order = Order::factory()->create([
-        'customer_id' => $owner->id,
-        'total' => 5000,
-    ]);
-
-    actingAs($other);
-
-    Livewire::test('orders.list')
-        ->call('verifyPayment', $order->id)
-        ->assertStatus(404);
-});
-
 it('offers to pay an unpaid order and to check a pending one', function () {
     $buyer = User::factory()->create();
     $unpaid = Order::factory()->create([
@@ -118,13 +105,25 @@ it('offers to pay an unpaid order and to check a pending one', function () {
         ->assertSeeText('Ver estado');
 });
 
-it('keeps a pending order actionable after verifying the payment', function () {
+it('syncs unpaid orders automatically when the list loads', function () {
+    Storage::fake('invoices');
+
     $buyer = User::factory()->create();
+    $product = Product::factory()->create(['price' => 5000, 'stock' => 5]);
     $order = Order::factory()->create([
         'customer_id' => $buyer->id,
+        'total' => 5000,
+        'items' => [
+            [
+                'id' => (string) $product->id,
+                'title' => $product->name,
+                'quantity' => 1,
+                'unit_price' => 5000,
+            ],
+        ],
         'payment_id' => 123,
         'payment_status' => 'pending',
-        'total' => 5000,
+        'invoice' => null,
     ]);
 
     Http::preventStrayRequests();
@@ -133,7 +132,7 @@ it('keeps a pending order actionable after verifying the payment', function () {
             'results' => [
                 [
                     'id' => 123,
-                    'status' => 'pending',
+                    'status' => 'approved',
                     'external_reference' => (string) $order->id,
                     'transaction_amount' => 5000,
                 ],
@@ -144,8 +143,8 @@ it('keeps a pending order actionable after verifying the payment', function () {
     actingAs($buyer);
 
     Livewire::test('orders.list')
-        ->call('verifyPayment', $order->id)
-        ->assertSeeText('Ver estado')
-        ->assertSee(route('orders.complete', ['order' => $order]), false)
-        ->assertDontSeeText('Reintentar pago');
+        ->call('syncPayments')
+        ->assertSeeText('Pagado');
+
+    expect($order->fresh()->payment_status)->toBe('approved');
 });
