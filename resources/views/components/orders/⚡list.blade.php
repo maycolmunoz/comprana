@@ -16,10 +16,6 @@ new class extends Component
     #[Url()]
     public string $status = '';
 
-    public bool $showDetailsModal = false;
-
-    public ?int $selectedOrderId = null;
-
     #[Computed()]
     public function orders(): LengthAwarePaginator
     {
@@ -32,99 +28,16 @@ new class extends Component
         return $query->paginate(5);
     }
 
-    #[Computed()]
-    public function order(): ?Order
-    {
-        if (! $this->selectedOrderId) {
-            return null;
-        }
-
-        return Order::where('customer_id', Auth::user()->id)->find($this->selectedOrderId);
-    }
-
-    public function showDetails(int $orderId): void
-    {
-        $this->selectedOrderId = $orderId;
-        $this->showDetailsModal = true;
-    }
-
     public function syncPayments(MercadoPagoService $mercadopago): void
     {
         $this->orders->getCollection()->each(fn (Order $order) => $mercadopago->syncPayment($order));
 
-        unset($this->orders, $this->order);
+        unset($this->orders);
     }
 };
 ?>
 
 <div class="space-y-6" wire:init="syncPayments">
-    <x-mary-modal wire:model="showDetailsModal" title="Detalles del pedido" class="backdrop-blur-xl">
-        @if ($this->order)
-            <div class="space-y-4">
-                <div class="flex flex-wrap items-center gap-3">
-                    <span class="text-xs font-black tracking-widest text-red-600 uppercase">
-                        #ORD-{{ str_pad($this->order->id, 5, '0', STR_PAD_LEFT) }}
-                    </span>
-                    <x-base.status-badge :status="$this->order->status" :icon="$this->order->status->getIcon()" />
-                </div>
-
-                <div class="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
-                    <div>
-                        <span class="text-base-content/30 block text-[9px] font-black tracking-widest uppercase">Fecha</span>
-                        <p class="font-bold">{{ $this->order->created_at->format('d/m/Y h:i A') }}</p>
-                    </div>
-                    <div>
-                        <span class="text-base-content/30 block text-[9px] font-black tracking-widest uppercase">Pago</span>
-                        <p class="font-bold">{{ $this->order->paymentStatusLabel() }}</p>
-                    </div>
-                    <div class="sm:col-span-2">
-                        <span class="text-base-content/30 block text-[9px] font-black tracking-widest uppercase">Dirección de entrega</span>
-                        <p class="font-bold">{{ $this->order->address }}</p>
-                        <p class="text-base-content/60">{{ $this->order->phone }}</p>
-                    </div>
-                    <div>
-                        <span class="text-base-content/30 block text-[9px] font-black tracking-widest uppercase">Total del pedido</span>
-                        <x-base.price :value="$this->order->total ?? 0" />
-                    </div>
-                </div>
-            </div>
-        @endif
-
-        <x-slot:actions>
-            @if ($this->order?->invoice)
-                <x-mary-button
-                    label="Factura PDF"
-                    icon="o-document-text"
-                    link="{{ route('orders.invoice', ['name' => $this->order->invoice]) }}"
-                    external
-                    class="btn-ghost rounded-xl text-[10px] font-black tracking-widest uppercase"
-                />
-            @endif
-
-            @if ($this->order?->canRetryPayment())
-                <x-mary-button
-                    :link="route('orders.pay', ['order' => $this->order])"
-                    :label="$this->order->payment_status === null ? 'Pagar' : 'Reintentar pago'"
-                    icon="o-credit-card"
-                    class="btn-primary rounded-xl text-[10px] font-black tracking-widest uppercase"
-                />
-            @elseif ($this->order && ! $this->order->isPaid())
-                <x-mary-button
-                    :link="route('orders.complete', ['order' => $this->order])"
-                    label="Ver estado"
-                    icon="o-clock"
-                    class="btn-ghost rounded-xl text-[10px] font-black tracking-widest uppercase"
-                />
-            @endif
-
-            <x-mary-button
-                label="Cerrar"
-                @click="$wire.showDetailsModal = false"
-                class="btn-primary rounded-xl text-[10px] font-black tracking-widest uppercase"
-            />
-        </x-slot:actions>
-    </x-mary-modal>
-
     @forelse ($this->orders as $order)
         <div
             wire:key="order-{{ $order->id }}"
@@ -182,19 +95,12 @@ new class extends Component
                             icon="o-credit-card"
                             class="btn-primary btn-sm rounded-xl px-5 text-[10px] font-black tracking-widest uppercase"
                         />
-                    @elseif (! $order->isPaid())
-                        <x-mary-button
-                            :link="route('orders.complete', ['order' => $order])"
-                            label="Ver estado"
-                            icon="o-clock"
-                            class="btn-ghost btn-sm bg-base-content/5 rounded-xl text-[10px] font-black tracking-widest uppercase"
-                        />
                     @endif
 
                     <x-mary-button
-                        label="Ver detalles"
+                        :link="route('orders.complete', ['order' => $order])"
+                        label="Ver pedido"
                         icon-right="o-chevron-right"
-                        wire:click="showDetails({{ $order->id }})"
                         class="btn-outline btn-sm ml-auto rounded-xl px-5 text-[10px] font-black tracking-widest uppercase"
                     />
                 </div>

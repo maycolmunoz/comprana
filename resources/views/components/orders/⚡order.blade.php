@@ -27,8 +27,8 @@ new class extends Component
     public function mount(): void
     {
         $this->user = Auth::user();
-        $this->phone = $this->user->phone;
-        $this->address = $this->user->address;
+        $this->phone = $this->user->phone ?? '';
+        $this->address = $this->user->address ?? '';
     }
 
     public function placeOrder(): void

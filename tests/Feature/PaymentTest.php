@@ -97,6 +97,24 @@ it('stores the order items and clears the cart when creating an order', function
         ->and($cart->fresh()->products)->toBeEmpty();
 });
 
+it('lets a buyer without phone or address fill them when placing an order', function () {
+    $buyer = User::factory()->create(['phone' => null, 'address' => null]);
+    $cart = cartWithProduct($buyer);
+
+    actingAs($buyer);
+
+    Livewire::test('orders.order', ['cart' => $cart])
+        ->assertSet('phone', '')
+        ->assertSet('address', '')
+        ->set('phone', '3001234567')
+        ->set('address', 'Calle 1')
+        ->call('placeOrder')
+        ->assertRedirect(route('orders.pay', ['order' => Order::first()]));
+
+    expect(Order::first()->phone)->toBe('3001234567')
+        ->and(Order::first()->address)->toBe('Calle 1');
+});
+
 it('does not create an order when the cart has insufficient stock', function () {
     $buyer = User::factory()->create(['phone' => '3001234567', 'address' => 'Calle 1']);
     $cart = cartWithProduct($buyer, 3, 1000);
@@ -492,6 +510,39 @@ it('shows a pending payment as pending', function () {
         ->assertSeeText('Pago pendiente')
         ->assertSeeText('Actualizando el estado automáticamente')
         ->assertSee(json_encode(route('orders.payment-status', $order)), false);
+});
+
+it('shows the order items on the detail page even without an invoice', function () {
+    Storage::fake('invoices');
+
+    $buyer = User::factory()->create();
+    $cart = cartWithProduct($buyer, 2, 1000);
+    $product = $cart->products->first();
+    $order = orderForCart($buyer, $cart, [
+        'payment_id' => 123,
+        'payment_status' => 'pending',
+        'address' => 'Calle 99 #1-23',
+        'phone' => '3001234567',
+        'invoice' => null,
+    ]);
+
+    Http::preventStrayRequests();
+    Http::fake([
+        'api.mercadopago.com/v1/payments/123' => Http::response([
+            ...approvedPayment($order, $product),
+            'status' => 'pending',
+        ]),
+    ]);
+
+    $this->withoutVite();
+
+    actingAs($buyer)
+        ->get(route('orders.complete', ['order' => $order, 'payment_id' => '123']))
+        ->assertOk()
+        ->assertSeeText($product->name)
+        ->assertSeeText('Calle 99 #1-23')
+        ->assertSeeText('3001234567')
+        ->assertSeeText('2.000');
 });
 
 it('shows a refunded payment as refunded', function () {
