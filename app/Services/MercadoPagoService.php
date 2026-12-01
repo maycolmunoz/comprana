@@ -141,6 +141,13 @@ class MercadoPagoService
             throw new RuntimeException('El pago no pertenece a la orden.');
         }
 
+        $currency = $payment['currency_id'] ?? null;
+
+        if (filled($currency)
+            && strtoupper((string) $currency) !== strtoupper((string) config('services.mercadopago.currency'))) {
+            throw new RuntimeException('La moneda del pago no coincide con la orden.');
+        }
+
         $amount = round((float) ($payment['transaction_amount'] ?? 0), 2);
 
         if ($order->total !== null && $amount !== round((float) $order->total, 2)) {
@@ -148,13 +155,39 @@ class MercadoPagoService
         }
 
         $status = $payment['status'] ?? null;
+        $incomingPaymentId = (string) ($payment['id'] ?? '');
 
-        $shouldCreateInvoice = DB::transaction(function () use ($order, $payment, $status) {
+        $shouldCreateInvoice = DB::transaction(function () use ($order, $payment, $status, $incomingPaymentId, $amount) {
             $locked = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+            $lockedPaymentId = (string) ($locked->payment_id ?? '');
+
+            // Refunds and chargebacks are final here; reversals are reconciled manually.
+            $isTerminal = in_array($locked->payment_status, ['refunded', 'charged_back'], true);
+
+            if ($isTerminal && ($status !== $locked->payment_status || $incomingPaymentId !== $lockedPaymentId)) {
+                $order->setRawAttributes($locked->getAttributes(), true);
+
+                return false;
+            }
+
+            if ($locked->payment_status === 'approved'
+                && $status === 'approved'
+                && $incomingPaymentId !== $lockedPaymentId) {
+                Log::critical('Mercado Pago returned a second approved payment for an already paid order.', [
+                    'order_id' => $locked->id,
+                    'payment_id' => $lockedPaymentId,
+                    'new_payment_id' => $incomingPaymentId,
+                    'amount' => $amount,
+                ]);
+
+                $order->setRawAttributes($locked->getAttributes(), true);
+
+                throw new RuntimeException('La orden ya tiene un pago aprobado.');
+            }
 
             $isDowngrade = in_array($status, [null, 'pending', 'in_process', 'rejected', 'cancelled'], true);
             $isOtherPaymentStatus = in_array($status, ['refunded', 'charged_back', 'in_mediation'], true)
-                && (string) ($payment['id'] ?? '') !== (string) $locked->payment_id;
+                && $incomingPaymentId !== $lockedPaymentId;
 
             if ($locked->payment_status === 'approved' && ($isDowngrade || $isOtherPaymentStatus)) {
                 $order->setRawAttributes($locked->getAttributes(), true);
@@ -191,13 +224,20 @@ class MercadoPagoService
      */
     private function ensureInvoice(Order $order): void
     {
-        Cache::lock("mp-order-invoice-{$order->id}", 30)->block(5, function () use ($order): void {
-            $order->refresh();
+        try {
+            Cache::lock("mp-order-invoice-{$order->id}", 30)->block(5, function () use ($order): void {
+                $order->refresh();
 
-            if (blank($order->invoice) && filled($order->items)) {
-                OrderPaid::dispatch($order->items, $order);
-            }
-        });
+                if (blank($order->invoice) && filled($order->items) && $order->isPaid()) {
+                    OrderPaid::dispatch($order->items, $order);
+                }
+            });
+        } catch (Throwable $exception) {
+            Log::error('Could not generate the invoice for a paid order.', [
+                'order_id' => $order->id,
+                'reason' => $exception->getMessage(),
+            ]);
+        }
     }
 
     /**
@@ -206,14 +246,23 @@ class MercadoPagoService
     public function syncPayment(Order $order): ?string
     {
         if ($order->isPaid()) {
-            try {
-                $this->ensureInvoice($order);
-            } catch (Throwable $exception) {
-                Log::warning('Could not generate the missing invoice for a paid order.', [
-                    'order_id' => $order->id,
-                    'reason' => $exception->getMessage(),
-                ]);
+            if (blank($order->items) && filled($order->payment_id)) {
+                try {
+                    $payment = $this->fetchPayment((string) $order->payment_id);
+
+                    if ($payment) {
+                        $this->applyPayment($order, $payment);
+                    }
+                } catch (Throwable $exception) {
+                    Log::warning('Could not backfill the items of a paid order.', [
+                        'order_id' => $order->id,
+                        'payment_id' => $order->payment_id,
+                        'reason' => $exception->getMessage(),
+                    ]);
+                }
             }
+
+            $this->ensureInvoice($order);
 
             return $order->payment_status;
         }
@@ -254,7 +303,7 @@ class MercadoPagoService
 
         try {
             $this->applyPayment($order, $payment);
-        } catch (RuntimeException $exception) {
+        } catch (Throwable $exception) {
             Log::warning('Mercado Pago payment rejected for order.', [
                 'order_id' => $order->id,
                 'payment_id' => $payment['id'] ?? null,

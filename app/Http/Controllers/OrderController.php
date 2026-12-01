@@ -10,6 +10,7 @@ use App\Services\MercadoPagoService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
@@ -84,9 +85,11 @@ class OrderController extends Controller
             $quantities[$product->id] = $quantity;
         }
 
-        foreach ($quantities as $productId => $quantity) {
-            $cart->products()->updateExistingPivot($productId, ['cant' => $quantity]);
-        }
+        DB::transaction(function () use ($cart, $quantities): void {
+            foreach ($quantities as $productId => $quantity) {
+                $cart->products()->updateExistingPivot($productId, ['cant' => $quantity]);
+            }
+        });
 
         return redirect()->route('orders.create', ['cart' => $cart]);
     }
@@ -95,11 +98,12 @@ class OrderController extends Controller
     {
         $this->authorize('view', $order);
 
-        if ($order->isPaid()) {
+        $paymentId = $request->input('payment_id') ?? $request->input('collection_id');
+
+        if ($order->isPaid()
+            || $order->hasPaymentStatus(PaymentStatus::Refunded, PaymentStatus::ChargedBack, PaymentStatus::InMediation)) {
             return redirect()->route('orders.complete', ['order' => $order]);
         }
-
-        $paymentId = $request->input('payment_id') ?? $request->input('collection_id');
 
         if (is_string($paymentId) && $paymentId !== '') {
             try {
@@ -115,6 +119,10 @@ class OrderController extends Controller
                     'reason' => $exception->getMessage(),
                 ]);
             }
+        }
+
+        if ($order->isPaymentPending()) {
+            return redirect()->route('orders.complete', ['order' => $order]);
         }
 
         $shouldSync = blank($paymentId) && (
@@ -229,11 +237,9 @@ class OrderController extends Controller
     {
         $order = Order::where('invoice', $name)->first();
 
-        if (! $order) {
+        if (! $order || ! auth()->user()?->can('view', $order)) {
             abort(404);
         }
-
-        $this->authorize('view', $order);
 
         if (! Storage::disk('invoices')->exists($order->invoice)) {
             abort(404);

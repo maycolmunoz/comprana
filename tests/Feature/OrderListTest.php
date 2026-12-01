@@ -111,6 +111,28 @@ it('offers to pay an unpaid order and to check a pending one', function () {
         ->assertSeeText('Ver pedido');
 });
 
+it('does not ask Mercado Pago repeatedly for the same order within a minute', function () {
+    $buyer = User::factory()->create();
+    Order::factory()->create([
+        'customer_id' => $buyer->id,
+        'payment_id' => null,
+        'payment_status' => null,
+        'total' => 5000,
+    ]);
+
+    Http::preventStrayRequests();
+    Http::fake([
+        'api.mercadopago.com/v1/payments/search*' => Http::response(['results' => []]),
+    ]);
+
+    actingAs($buyer);
+
+    Livewire::test('orders.list')->call('syncPayments');
+    Livewire::test('orders.list')->call('syncPayments');
+
+    Http::assertSentCount(1);
+});
+
 it('syncs unpaid orders automatically when the list loads', function () {
     Storage::fake('invoices');
 

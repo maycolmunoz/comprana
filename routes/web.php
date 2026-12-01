@@ -24,7 +24,9 @@ Route::get('/tienda', [ProductController::class, 'index'])->name('products.index
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
-    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+    Route::delete('/profile', [ProfileController::class, 'destroy'])
+        ->middleware('throttle:6,1')
+        ->name('profile.destroy');
 
     Route::get('/carritos', [CartController::class, 'index'])->name('carts.index');
 
@@ -32,13 +34,21 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/carritos/{cart}/ordenar', [OrderController::class, 'create'])->name('orders.create');
 
-    Route::post('/carritos/{cart}/ordenar', [OrderController::class, 'prepareOrder'])->name('orders.prepare');
+    Route::post('/carritos/{cart}/ordenar', [OrderController::class, 'prepareOrder'])
+        ->middleware('throttle:30,1')
+        ->name('orders.prepare');
 
-    Route::get('/pedidos/{order}/pagar', [OrderController::class, 'payOrder'])->name('orders.pay');
+    Route::get('/pedidos/{order}/pagar', [OrderController::class, 'payOrder'])
+        ->middleware('throttle:15,1')
+        ->name('orders.pay');
 
-    Route::get('/pedido/{order}/estado', [OrderController::class, 'orderComplete'])->name('orders.complete');
+    Route::get('/pedido/{order}/estado', [OrderController::class, 'orderComplete'])
+        ->middleware('throttle:30,1')
+        ->name('orders.complete');
 
-    Route::get('/pedido/{order}/estado-pago', [OrderController::class, 'paymentStatus'])->name('orders.payment-status');
+    Route::get('/pedido/{order}/estado-pago', [OrderController::class, 'paymentStatus'])
+        ->middleware('throttle:30,1')
+        ->name('orders.payment-status');
 
     Route::get('/pedidos', [OrderController::class, 'index'])->name('orders.index');
 

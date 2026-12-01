@@ -21,3 +21,11 @@ test('new users can register', function () {
     $this->assertAuthenticated();
     $response->assertRedirect('/tienda');
 });
+
+test('registration requests are rate limited', function () {
+    foreach (range(1, 6) as $attempt) {
+        $this->post('/register', [])->assertSessionHasErrors();
+    }
+
+    $this->post('/register', [])->assertStatus(429);
+});

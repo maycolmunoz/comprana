@@ -678,7 +678,7 @@ it('forbids paying another user order', function () {
         ->assertForbidden();
 });
 
-it('forbids downloading another user invoice', function () {
+it('does not reveal another user invoice', function () {
     $owner = User::factory()->create();
     $other = User::factory()->create();
     $order = Order::factory()->create([
@@ -688,7 +688,7 @@ it('forbids downloading another user invoice', function () {
 
     actingAs($other)
         ->get(route('orders.invoice', ['name' => $order->invoice]))
-        ->assertForbidden();
+        ->assertNotFound();
 });
 
 it('syncs an approved payment when the webhook and redirect were missed', function () {
@@ -848,6 +848,32 @@ it('records a rejected payment returned to the pay page and offers a retry', fun
 
     expect($order->fresh()->payment_id)->toBe(456)
         ->and($order->fresh()->payment_status)->toBe('rejected');
+});
+
+it('applies an approved payment returned to a pending order', function () {
+    Storage::fake('invoices');
+
+    $buyer = User::factory()->create();
+    $cart = cartWithProduct($buyer, 2, 1000);
+    $product = $cart->products->first();
+    $order = orderForCart($buyer, $cart, [
+        'payment_id' => 123,
+        'payment_status' => 'pending',
+    ]);
+
+    Http::preventStrayRequests();
+    Http::fake([
+        'api.mercadopago.com/v1/payments/123' => Http::response(approvedPayment($order, $product)),
+    ]);
+
+    actingAs($buyer)
+        ->get(route('orders.pay', ['order' => $order, 'payment_id' => '123']))
+        ->assertRedirect(route('orders.complete', ['order' => $order]));
+
+    $order->refresh();
+
+    expect($order->payment_status)->toBe('approved')
+        ->and($order->invoice)->not->toBeNull();
 });
 
 it('redirects a pending payment to the status page without creating a new preference', function () {
@@ -1208,6 +1234,124 @@ it('uses the order items for the invoice and stock when Mercado Pago sends other
     expect($order->invoice)->not->toBeNull()
         ->and($orderedProduct->fresh()->stock)->toBe(8)
         ->and($otherProduct->fresh()->stock)->toBe(10);
+});
+
+it('does not replace an approved payment with a second approved payment', function () {
+    Storage::fake('invoices');
+
+    $buyer = User::factory()->create();
+    $cart = cartWithProduct($buyer, 2, 1000);
+    $product = $cart->products->first();
+    $order = orderForCart($buyer, $cart);
+    $payment = approvedPayment($order, $product);
+    $service = app(MercadoPagoService::class);
+
+    $service->applyPayment($order, [...$payment, 'id' => 111]);
+
+    expect(fn () => $service->applyPayment($order, [...$payment, 'id' => 222]))
+        ->toThrow(RuntimeException::class);
+
+    $order->refresh();
+
+    expect($order->payment_id)->toBe(111)
+        ->and($order->payment_status)->toBe('approved')
+        ->and($product->fresh()->stock)->toBe(8);
+});
+
+it('keeps a refunded payment refunded when a delayed approval arrives', function () {
+    Storage::fake('invoices');
+
+    $buyer = User::factory()->create();
+    $cart = cartWithProduct($buyer, 2, 1000);
+    $product = $cart->products->first();
+    $order = orderForCart($buyer, $cart);
+    $payment = approvedPayment($order, $product);
+    $service = app(MercadoPagoService::class);
+
+    $service->applyPayment($order, [...$payment, 'id' => 111]);
+    $service->applyPayment($order, [...$payment, 'id' => 111, 'status' => 'refunded']);
+    $service->applyPayment($order, [...$payment, 'id' => 111, 'status' => 'approved']);
+
+    $order->refresh();
+
+    expect($order->payment_status)->toBe('refunded')
+        ->and($order->payment_id)->toBe(111)
+        ->and($product->fresh()->stock)->toBe(8);
+});
+
+it('rejects a payment in a different currency', function () {
+    Storage::fake('invoices');
+
+    $buyer = User::factory()->create();
+    $cart = cartWithProduct($buyer, 2, 1000);
+    $product = $cart->products->first();
+    $order = orderForCart($buyer, $cart);
+    $payment = approvedPayment($order, $product);
+
+    expect(fn () => app(MercadoPagoService::class)->applyPayment($order, [
+        ...$payment,
+        'currency_id' => 'USD',
+    ]))->toThrow(RuntimeException::class);
+
+    expect($order->fresh()->payment_id)->toBeNull()
+        ->and($order->fresh()->payment_status)->toBeNull();
+});
+
+it('does not offer a new payment for a refunded order', function () {
+    $buyer = User::factory()->create();
+    $order = orderForCart($buyer, cartWithProduct($buyer), [
+        'payment_id' => 123,
+        'payment_status' => 'refunded',
+    ]);
+
+    Http::preventStrayRequests();
+    Http::fake([
+        'api.mercadopago.com/checkout/preferences' => Http::response([
+            'init_point' => 'https://www.mercadopago.com.co/checkout/v1/redirect?pref_id=refunded',
+        ]),
+    ]);
+
+    actingAs($buyer)
+        ->get(route('orders.pay', ['order' => $order]))
+        ->assertRedirect(route('orders.complete', ['order' => $order]));
+
+    Http::assertNotSent(fn ($request) => str_contains($request->url(), 'checkout/preferences'));
+});
+
+it('backfills the items of a paid order without a snapshot', function () {
+    Storage::fake('invoices');
+
+    $buyer = User::factory()->create();
+    $cart = cartWithProduct($buyer, 2, 1000);
+    $product = $cart->products->first();
+    $order = Order::factory()->create([
+        'customer_id' => $buyer->id,
+        'total' => 2000,
+        'items' => null,
+        'payment_id' => 123,
+        'payment_status' => 'approved',
+        'invoice' => null,
+    ]);
+
+    Http::preventStrayRequests();
+    Http::fake([
+        'api.mercadopago.com/v1/payments/123' => Http::response(approvedPayment($order, $product)),
+    ]);
+
+    $this->withoutVite();
+
+    actingAs($buyer)
+        ->get(route('orders.complete', ['order' => $order]))
+        ->assertOk()
+        ->assertSeeText($product->name);
+
+    $order->refresh();
+
+    expect($order->items)->toHaveCount(1)
+        ->and($order->invoice)->not->toBeNull()
+        ->and($product->fresh()->stock)->toBe(8);
+
+    Storage::disk('invoices')->assertExists($order->invoice);
 });
 
 it('does not downgrade an approved order when a rejected payment webhook arrives', function () {

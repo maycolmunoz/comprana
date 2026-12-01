@@ -2,7 +2,10 @@
 
 use App\Models\Cart;
 use App\Models\Order;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Validate;
 use Livewire\Component;
@@ -11,6 +14,9 @@ new class extends Component
 {
     #[Locked]
     public Cart $cart;
+
+    #[Locked]
+    public string $checkoutToken = '';
 
     #[Validate('required|digits:10')]
     public string $phone = '';
@@ -23,6 +29,7 @@ new class extends Component
         $this->authorize('view', $cart);
 
         $this->cart = $cart->load('products');
+        $this->checkoutToken = (string) Str::uuid();
         $this->phone = Auth::user()?->phone ?? '';
         $this->address = Auth::user()?->address ?? '';
     }
@@ -48,13 +55,38 @@ new class extends Component
             return;
         }
 
-        $order = Order::create([
-            'customer_id' => Auth::id(),
-            'phone' => $this->phone,
-            'address' => $this->address,
-            'total' => $this->cart->total(),
-            'items' => $this->cart->toOrderItems(),
-        ]);
+        $rateLimitKey = 'place-order:'.Auth::id();
+
+        if (RateLimiter::tooManyAttempts($rateLimitKey, 10)) {
+            $this->dispatch('notification', 'Espera un momento antes de crear otro pedido.');
+
+            return;
+        }
+
+        RateLimiter::hit($rateLimitKey, 60);
+
+        $this->checkoutToken = $this->checkoutToken ?: (string) Str::uuid();
+
+        try {
+            $order = Order::create([
+                'customer_id' => Auth::id(),
+                'checkout_token' => $this->checkoutToken,
+                'phone' => $this->phone,
+                'address' => $this->address,
+                'total' => $this->cart->total(),
+                'items' => $this->cart->toOrderItems(),
+            ]);
+        } catch (UniqueConstraintViolationException) {
+            $order = Order::where('checkout_token', $this->checkoutToken)
+                ->where('customer_id', Auth::id())
+                ->first();
+
+            if (! $order) {
+                $this->dispatch('notification', 'No pudimos registrar el pedido. Intenta de nuevo.');
+
+                return;
+            }
+        }
 
         $this->redirectRoute('orders.pay', ['order' => $order]);
     }

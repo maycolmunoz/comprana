@@ -33,6 +33,21 @@ test('password reset request does not reveal whether an email exists', function 
         ->assertSessionHas('status', __('passwords.sent'));
 });
 
+test('a throttled reset request does not reveal whether an email exists', function () {
+    Notification::fake();
+
+    $user = User::factory()->create();
+
+    $this->from('/forgot-password')
+        ->post('/forgot-password', ['email' => $user->email])
+        ->assertSessionHas('status', __('passwords.sent'));
+
+    $this->from('/forgot-password')
+        ->post('/forgot-password', ['email' => $user->email])
+        ->assertSessionHasNoErrors()
+        ->assertSessionHas('status', __('passwords.sent'));
+});
+
 test('reset password screen can be rendered', function () {
     Notification::fake();
 

@@ -5,6 +5,7 @@ use App\Models\Order;
 use App\Services\MercadoPagoService;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -38,7 +39,11 @@ new class extends Component
 
     public function syncPayments(MercadoPagoService $mercadopago): void
     {
-        $this->orders->getCollection()->each(fn (Order $order) => $mercadopago->syncPayment($order));
+        $this->orders->getCollection()->each(function (Order $order) use ($mercadopago): void {
+            if (Cache::add("mp-order-sync:{$order->id}", true, 60)) {
+                $mercadopago->syncPayment($order);
+            }
+        });
 
         unset($this->orders);
     }

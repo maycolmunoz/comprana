@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
 use Livewire\Livewire;
@@ -346,4 +347,25 @@ it('forbids opening another user cart', function () {
     actingAs($other);
 
     $this->get(route('carts.show', $cart))->assertForbidden();
+});
+
+it('does not create a second order when checkout is submitted twice', function () {
+    $user = User::factory()->create();
+    $cart = $user->carts()->first();
+    $product = Product::factory()->create(['stock' => 5]);
+    $cart->products()->attach($product, ['cant' => 1]);
+
+    actingAs($user);
+
+    $component = Livewire::test('orders.order', ['cart' => $cart])
+        ->set('phone', '3001234567')
+        ->set('address', 'Calle 1');
+
+    $component->call('placeOrder')
+        ->assertRedirect(route('orders.pay', ['order' => Order::first()]));
+
+    $component->call('placeOrder')
+        ->assertRedirect(route('orders.pay', ['order' => Order::first()]));
+
+    expect(Order::count())->toBe(1);
 });

@@ -14,6 +14,7 @@ return new class extends Migration
     {
         Schema::create('orders', function (Blueprint $table) {
             $table->id();
+            $table->string('checkout_token', 64)->nullable()->unique();
             $table->enum(
                 'status',
                 array_column(OrderStatus::cases(), 'value')
@@ -21,7 +22,7 @@ return new class extends Migration
             $table->unsignedBigInteger('total')->nullable();
             $table->json('items')->nullable();
             $table->json('stock_shortage')->nullable();
-            $table->string('invoice')->nullable();
+            $table->string('invoice')->nullable()->unique();
             $table->string('address');
             $table->string('phone', 10);
             $table->unsignedBigInteger('payment_id')->nullable();
@@ -43,6 +44,9 @@ return new class extends Migration
                 ->nullOnDelete();
 
             $table->timestamps();
+
+            $table->index('status');
+            $table->index('created_at');
         });
     }
 

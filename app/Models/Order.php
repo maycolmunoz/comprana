@@ -16,6 +16,7 @@ class Order extends Model
 
     protected $fillable = [
         'customer_id',
+        'checkout_token',
         'dispatcher_id',
         'delivery_id',
         'invoice',
@@ -42,6 +43,8 @@ class Order extends Model
     public function prunable(): Builder
     {
         return static::whereNull('payment_id')
+            ->whereNull('invoice')
+            ->whereNull('payment_status')
             ->where('created_at', '<', now()->subMonth());
     }
 

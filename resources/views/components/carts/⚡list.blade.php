@@ -2,6 +2,7 @@
 
 use App\Models\Cart;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Livewire\Component;
 
@@ -41,8 +42,10 @@ new class extends Component
             return;
         }
 
-        Cart::where('user_id', Auth::id())->update(['active' => false]);
-        $cart->update(['active' => true]);
+        DB::transaction(function () use ($cart): void {
+            Cart::where('user_id', Auth::id())->lockForUpdate()->update(['active' => false]);
+            $cart->update(['active' => true]);
+        });
     }
 
     public function clearCart(int $cartId): void
