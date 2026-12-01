@@ -1,7 +1,7 @@
 <x-guest-layout>
     <div class="mb-8 text-center">
         <h2 class="text-2xl font-black tracking-tighter uppercase">¿Olvidaste tu contraseña?</h2>
-        <p class="text-base-content/60 mt-2 text-[10px] leading-relaxed font-bold tracking-widest uppercase">
+        <p class="text-base-content/50 mt-2 text-sm leading-relaxed">
             No hay problema. Ingresa tu correo y te enviaremos un enlace para restablecerla.
         </p>
     </div>
@@ -12,6 +12,7 @@
         @csrf
 
         <x-mary-input
+            omit-error
             label="Correo de recuperación"
             name="email"
             type="email"

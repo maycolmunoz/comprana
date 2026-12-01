@@ -2,7 +2,7 @@
     <header>
         <h2 class="text-2xl font-black tracking-tighter text-red-600 uppercase">Eliminar cuenta</h2>
 
-        <p class="text-base-content/40 mt-1 text-[10px] leading-relaxed font-bold tracking-widest uppercase">
+        <p class="text-base-content/50 mt-1 text-sm leading-relaxed">
             Una vez que se elimine tu cuenta, todos sus recursos y datos se borrarán permanentemente. Por favor,
             descarga cualquier dato que desees conservar antes de proceder.
         </p>
@@ -29,6 +29,7 @@
 
             <div>
                 <x-mary-input
+                    omit-error
                     label="Tu contraseña"
                     name="password"
                     type="password"

@@ -1,9 +1,7 @@
 <x-guest-layout>
     <div class="mb-8 text-center">
         <h2 class="text-2xl font-black tracking-tighter uppercase">Nueva contraseña</h2>
-        <p class="text-base-content/60 mt-1 text-[10px] font-bold tracking-widest uppercase">
-            Establece tus credenciales
-        </p>
+        <p class="text-base-content/50 mt-2 text-sm">Establece tus credenciales</p>
     </div>
 
     <form method="POST" action="{{ route('password.store') }}" class="space-y-6">
@@ -12,6 +10,7 @@
         <input type="hidden" name="token" value="{{ $request->route('token') }}" />
 
         <x-mary-input
+            omit-error
             label="Correo"
             name="email"
             type="email"
@@ -24,6 +23,7 @@
         <x-base.input-error :messages="$errors->get('email')" class="mt-2" />
 
         <x-mary-input
+            omit-error
             label="Nueva contraseña"
             name="password"
             type="password"
@@ -36,6 +36,7 @@
         <x-base.input-error :messages="$errors->get('password')" class="mt-2" />
 
         <x-mary-input
+            omit-error
             label="Confirmar contraseña"
             name="password_confirmation"
             type="password"

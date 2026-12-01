@@ -1,6 +1,9 @@
 @php
+    $requestedSection = is_string(request('section')) ? mb_scrub(request('section'), 'UTF-8') : '';
     $inStock = $product->inStock;
-    $sectionName = request('section') != '' ? request('section') : $product->section->name ?? 'General';
+    $sectionName = $requestedSection !== ''
+        ? $requestedSection
+        : $product->section->name ?? 'General';
 @endphp
 
 <x-mary-card class="bg-base-100 border-base-content/5 group relative h-full overflow-hidden rounded-4xl border shadow-xl transition-all duration-500 hover:-translate-y-2 hover:shadow-2xl hover:shadow-red-600/5">
@@ -32,7 +35,7 @@
 
     {{-- Content --}}
     <div class="space-y-3 px-1">
-        <h3 class="text-lg leading-tight font-black tracking-tight uppercase transition-colors group-hover:text-red-600 lg:text-xl">
+        <h3 class="line-clamp-2 text-lg leading-tight font-black tracking-tight uppercase transition-colors group-hover:text-red-600 lg:text-xl">
             {{ $product->name }}
         </h3>
 

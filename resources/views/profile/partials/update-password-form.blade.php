@@ -2,7 +2,7 @@
     <header class="mb-8">
         <h2 class="text-base-content text-2xl font-black tracking-tighter uppercase">Cambiar contraseña</h2>
 
-        <p class="text-base-content/40 mt-1 text-[10px] font-bold tracking-widest uppercase">
+        <p class="text-base-content/50 mt-1 text-sm">
             Asegúrate de usar una contraseña larga y aleatoria para mantener tu cuenta segura.
         </p>
     </header>
@@ -13,6 +13,7 @@
 
         <div>
             <x-mary-input
+                omit-error
                 label="Contraseña actual"
                 name="current_password"
                 type="password"
@@ -23,9 +24,10 @@
             <x-base.input-error :messages="$errors->updatePassword->get('current_password')" />
         </div>
 
-        <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+        <div class="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-1">
             <div>
                 <x-mary-input
+                    omit-error
                     label="Nueva contraseña"
                     name="password"
                     type="password"
@@ -38,6 +40,7 @@
 
             <div>
                 <x-mary-input
+                    omit-error
                     label="Confirmar nueva contraseña"
                     name="password_confirmation"
                     type="password"
@@ -49,12 +52,12 @@
             </div>
         </div>
 
-        <div class="border-base-content/5 flex items-center gap-4 border-t pt-4">
+        <div class="border-base-content/5 flex flex-col items-stretch gap-3 border-t pt-4 sm:flex-row sm:items-center">
             <x-mary-button
                 type="submit"
                 label="Actualizar contraseña"
                 icon="o-shield-check"
-                class="btn-primary rounded-2xl px-8 text-xs font-black tracking-widest uppercase"
+                class="btn-primary w-full justify-center rounded-2xl px-2 text-[11px] font-black tracking-widest uppercase sm:w-auto sm:px-8 sm:text-xs"
             />
 
             @if (session('status') === 'password-updated')
@@ -66,7 +69,7 @@
                     class="text-success flex items-center gap-2"
                 >
                     <x-mary-icon name="o-check-circle" class="h-4 w-4" />
-                    <span class="text-[10px] font-black tracking-widest uppercase">Guardado</span>
+                    <span class="text-xs font-bold">Guardado</span>
                 </div>
             @endif
         </div>

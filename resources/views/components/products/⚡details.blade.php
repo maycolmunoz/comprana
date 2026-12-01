@@ -52,7 +52,7 @@ new class extends Component
         $user = Auth::user();
 
         if (! $user) {
-            $this->dispatch('notification', ['message' => 'Inicia sesión para agregar productos.', 'type' => 'error']);
+            $this->dispatch('notification', message: 'Inicia sesión para agregar productos.', type: 'error');
 
             return;
         }
@@ -60,18 +60,39 @@ new class extends Component
         $cart = $user->activeCart;
 
         if (! $cart) {
-            $this->dispatch('notification', ['message' => 'No tienes un carrito activo.', 'type' => 'error']);
+            $this->dispatch('notification', message: 'No tienes un carrito activo.', type: 'error');
 
             return;
         }
 
+        $existingQuantity = (int) ($cart->products()
+            ->whereKey($this->product->id)
+            ->first()?->pivot->cant ?? 0);
+
+        if ($existingQuantity >= $this->stock) {
+            $this->addError('quantity', 'Ya tienes el máximo disponible de este producto en tu carrito.');
+
+            return;
+        }
+
+        $quantity = min($this->stock, $existingQuantity + $this->quantity);
+        $addedQuantity = $quantity - $existingQuantity;
+
         $cart->products()->syncWithoutDetaching([
             $this->product->id => [
-                'cant' => $this->quantity,
+                'cant' => $quantity,
             ],
         ]);
 
-        $this->dispatch('notification', "Se agregó {$this->quantity} de {$this->product->name} a tu carrito");
+        $message = $addedQuantity === $this->quantity
+            ? "Se agregaron {$addedQuantity} de {$this->product->name} a tu carrito"
+            : "Solo se agregaron {$addedQuantity} de {$this->quantity}: no hay más existencias de {$this->product->name}";
+
+        $this->dispatch(
+            'notification',
+            message: $message,
+            type: $addedQuantity === $this->quantity ? 'success' : 'warning',
+        );
         $this->dispatch('slider-close');
         $this->quantity = 1;
     }
@@ -84,18 +105,24 @@ new class extends Component
     </div>
 
     @if ($product)
+        @php
+            $images = $product->images ?? [];
+            $mainImage = $images[0] ?? null;
+            $mainImageUrl = $mainImage ? asset('storage/'.$mainImage) : $product->imageUrl();
+        @endphp
+
         <div wire:loading.remove class="flex flex-col gap-10">
             {{-- Image Gallery Section --}}
             <section
                 x-data="{ currentImage: '' }"
-                x-init="currentImage = @js($product->images[0] ?? '')"
+                x-init="currentImage = @js($mainImageUrl)"
                 class="flex flex-col gap-4 lg:flex-row"
             >
                 {{-- Main Image Display --}}
                 <div class="w-full lg:w-3/4">
                     <div class="bg-base-100 border-base-content/5 group relative aspect-square overflow-hidden rounded-3xl border shadow-2xl shadow-red-900/5">
                         <img
-                            :src="@js(asset('storage')) + '/' + currentImage"
+                            :src="currentImage"
                             class="h-full w-full object-cover transition-transform duration-1000 group-hover:scale-110"
                             alt="{{ $product->name }}"
                         />
@@ -114,9 +141,9 @@ new class extends Component
                 </div>
 
                 {{-- Thumbnails --}}
-                @if (count($product->images) > 1)
+                @if (count($images) > 1)
                     <div class="flex flex-wrap gap-3 lg:w-1/4 lg:flex-col">
-                        @foreach ($product->images as $image)
+                        @foreach ($images as $image)
                             <button
                                 type="button"
                                 @click="currentImage = @js($image)"

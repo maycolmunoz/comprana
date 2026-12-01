@@ -1,5 +1,5 @@
 <nav x-data="{ open: false }" class="bg-base-100/90 border-base-content/10 sticky top-0 z-50 border-b backdrop-blur-xl">
-    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+    <div class="mx-auto max-w-7xl px-6 lg:px-8">
         <div class="flex h-20 items-center justify-between">
             <!-- Left: Brand + Navigation -->
             <div class="flex items-center gap-10">
@@ -22,21 +22,21 @@
                             link="{{ route('products.index') }}"
                             label="Tienda"
                             icon="o-shopping-bag"
-                            class="btn-ghost btn-sm font-bold {{ request()->routeIs('products.index') ? 'bg-base-content/10 text-red-600 shadow-sm' : 'text-base-content/70' }}"
+                            class="btn-ghost btn-sm font-bold {{ request()->routeIs('products.*') ? 'bg-base-content/10 text-red-600 shadow-sm' : 'text-base-content/70' }}"
                         />
 
                         <x-mary-button
                             link="{{ route('carts.index') }}"
                             label="Carritos"
                             icon="o-shopping-cart"
-                            class="btn-ghost btn-sm font-bold {{ request()->routeIs('carts.index') ? 'bg-base-content/10 text-red-600 shadow-sm' : 'text-base-content/70' }}"
+                            class="btn-ghost btn-sm font-bold {{ request()->routeIs('carts.*') ? 'bg-base-content/10 text-red-600 shadow-sm' : 'text-base-content/70' }}"
                         />
 
                         <x-mary-button
                             link="{{ route('orders.index') }}"
                             label="Pedidos"
                             icon="o-document-text"
-                            class="btn-ghost btn-sm font-bold {{ request()->routeIs('orders.index') ? 'bg-base-content/10 text-red-600 shadow-sm' : 'text-base-content/70' }}"
+                            class="btn-ghost btn-sm font-bold {{ request()->routeIs('orders.*') ? 'bg-base-content/10 text-red-600 shadow-sm' : 'text-base-content/70' }}"
                         />
                     </div>
                 @endauth
@@ -49,10 +49,10 @@
                     <div class="hidden md:flex">
                         <x-mary-dropdown right class="btn-ghost btn-sm font-bold">
                             <x-slot:trigger>
-                                <div class="flex items-center gap-3 pr-1">
-                                    <div class="flex flex-col items-end leading-none">
+                                <div class="flex min-w-0 items-center gap-3 pr-1">
+                                    <div class="flex min-w-0 flex-col items-end leading-none">
                                         <span class="text-[10px] font-bold uppercase opacity-40">Hola,</span>
-                                        <span class="text-xs">{{ Auth::user()->name }}</span>
+                                        <span class="max-w-[10rem] truncate text-xs">{{ Auth::user()->name }}</span>
                                     </div>
                                     <div class="flex h-8 w-8 items-center justify-center rounded-full border border-red-600/20 bg-red-600/10">
                                         <x-mary-icon name="o-user" class="h-4 w-4 text-red-600" />
@@ -100,7 +100,9 @@
                         icon="o-bars-3-bottom-right"
                         @click="open = ! open"
                         class="btn-ghost btn-circle"
-                        aria-label="Abrir menú"
+                        aria-controls="mobile-menu"
+                        x-bind:aria-expanded="open"
+                        x-bind:aria-label="open ? 'Cerrar menú' : 'Abrir menú'"
                     />
                 </div>
             </div>
@@ -109,6 +111,7 @@
 
     <!-- Mobile Menu -->
     <div
+        id="mobile-menu"
         x-cloak
         x-show="open"
         x-transition:enter="transition ease-out duration-200"
@@ -125,21 +128,21 @@
                     link="{{ route('products.index') }}"
                     label="Tienda"
                     icon="o-shopping-bag"
-                    class="w-full justify-start btn-ghost {{ request()->routeIs('products.index') ? 'bg-base-content/5 text-red-600' : 'text-base-content/70' }}"
+                    class="w-full justify-start btn-ghost {{ request()->routeIs('products.*') ? 'bg-base-content/5 text-red-600' : 'text-base-content/70' }}"
                 />
 
                 <x-mary-button
                     link="{{ route('carts.index') }}"
                     label="Carritos"
                     icon="o-shopping-cart"
-                    class="w-full justify-start btn-ghost {{ request()->routeIs('carts.index') ? 'bg-base-content/5 text-red-600' : 'text-base-content/70' }}"
+                    class="w-full justify-start btn-ghost {{ request()->routeIs('carts.*') ? 'bg-base-content/5 text-red-600' : 'text-base-content/70' }}"
                 />
 
                 <x-mary-button
                     link="{{ route('orders.index') }}"
                     label="Pedidos"
                     icon="o-document-text"
-                    class="w-full justify-start btn-ghost {{ request()->routeIs('orders.index') ? 'bg-base-content/5 text-red-600' : 'text-base-content/70' }}"
+                    class="w-full justify-start btn-ghost {{ request()->routeIs('orders.*') ? 'bg-base-content/5 text-red-600' : 'text-base-content/70' }}"
                 />
 
                 <div class="border-base-content/5 border-t pt-4">

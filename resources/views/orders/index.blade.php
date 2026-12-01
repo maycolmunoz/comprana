@@ -3,23 +3,17 @@
         <x-base.page-header title="Mis pedidos" />
     </x-slot>
 
-    <div class="py-12">
-        <div class="mx-auto max-w-7xl space-y-10 px-6 lg:px-8">
-            <x-base.info-list
-                title="Seguimiento de pedidos"
-                :list="[
-                    'Procesando: Tu selección está siendo preparada con los más altos estándares.',
-                    'En Camino: El pedido ha sido despachado y se encuentra en tránsito seguro.',
-                    'Entregado: Has recibido tu pedido satisfactoriamente.',
-                    'No Entregado: Intento de entrega fallido. El paquete está disponible en sucursal.',
-                ]"
-            />
+    <x-base.page-container class="space-y-8 py-10 sm:py-12">
+        <livewire:orders.list />
 
-            @include('orders.partials.filters')
-
-            <div class="pt-2">
-                <livewire:orders.list />
-            </div>
-        </div>
-    </div>
+        <x-base.info-list
+            title="Seguimiento de pedidos"
+            :list="[
+                'Procesando: Tu selección está siendo preparada con los más altos estándares.',
+                'En Camino: El pedido ha sido despachado y se encuentra en tránsito seguro.',
+                'Entregado: Has recibido tu pedido satisfactoriamente.',
+                'No Entregado: Intento de entrega fallido. El paquete está disponible en sucursal.',
+            ]"
+        />
+    </x-base.page-container>
 </x-app-layout>

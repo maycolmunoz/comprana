@@ -36,7 +36,7 @@
             <div class="max-w-2xl">
                 <div class="mb-6 h-1.5 w-16 rounded-full bg-linear-to-r from-red-600 to-red-400"></div>
 
-                <h1 class="mb-8 text-6xl leading-[0.9] font-black tracking-tighter lg:text-8xl">
+                <h1 class="mb-8 text-[2.75rem] leading-[0.9] font-black tracking-tighter sm:text-6xl lg:text-8xl">
                     COMPRA<span class="text-glow text-red-600">NA</span>
                 </h1>
 

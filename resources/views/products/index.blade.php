@@ -31,13 +31,19 @@
                                 x-transition:leave-start="translate-x-0"
                                 x-transition:leave-end="translate-x-full"
                                 class="pointer-events-auto w-screen max-w-2xl"
+                                role="dialog"
+                                aria-modal="true"
+                                aria-labelledby="product-details-title"
                             >
                                 <div class="bg-base-100 border-base-content/5 relative flex h-full flex-col overflow-hidden border-l shadow-[-20px_0_50px_-15px_rgba(0,0,0,0.1)]">
                                     <div class="h-1.5 w-full bg-linear-to-r from-red-600 to-red-400"></div>
 
                                     <div class="border-base-content/5 bg-base-100/50 sticky top-0 z-20 flex items-center justify-between border-b px-6 py-8 backdrop-blur-sm sm:px-10">
                                         <div>
-                                            <h2 class="flex items-center gap-3 text-2xl font-black tracking-tighter uppercase">
+                                            <h2
+                                                id="product-details-title"
+                                                class="flex items-center gap-3 text-2xl font-black tracking-tighter uppercase"
+                                            >
                                                 <x-mary-icon
                                                     name="o-magnifying-glass-plus"
                                                     class="h-6 w-6 text-red-600"
@@ -53,6 +59,7 @@
                                             icon="o-x-mark"
                                             @click="slideOverOpen = false"
                                             class="btn-ghost btn-circle btn-sm transition-transform duration-300 hover:rotate-90"
+                                            aria-label="Cerrar detalles del producto"
                                         />
                                     </div>
 
@@ -68,7 +75,7 @@
                                                 :logo="asset('srcs/favicon.ico')"
                                                 class="h-4 w-auto grayscale"
                                             />
-                                            <span class="text-[8px] font-bold tracking-[.4em] uppercase">COMPRANA</span>
+                                            <span class="text-[10px] font-bold tracking-[.4em] uppercase">COMPRANA</span>
                                         </div>
                                     </div>
                                 </div>
@@ -81,8 +88,8 @@
     </div>
 
     <section class="bg-base-100 border-base-content/5 mb-12 border-b">
-        <div class="mx-auto max-w-7xl px-6 py-10 lg:py-16">
-            <div class="flex flex-col justify-between gap-8 lg:flex-row lg:items-end">
+        <div class="mx-auto max-w-7xl px-6 py-10 lg:px-8 lg:py-16">
+            <div class="flex flex-col justify-between gap-8 xl:flex-row xl:items-end">
                 <div class="max-w-xl">
                     <span class="mb-2 block text-[10px] font-black tracking-widest text-red-600 uppercase">
                         Catálogo Selecto
@@ -96,14 +103,14 @@
                     </p>
                 </div>
 
-                <div>
+                <div class="w-full xl:w-3/5">
                     @include('products.partials.filters')
                 </div>
             </div>
         </div>
     </section>
 
-    <div class="mx-auto min-h-[60vh] max-w-7xl px-6 pb-24">
+    <div class="mx-auto min-h-[60vh] max-w-7xl px-6 pb-20 lg:px-8">
         <livewire:products.list />
     </div>
 </x-app-layout>

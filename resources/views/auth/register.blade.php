@@ -1,15 +1,14 @@
 <x-guest-layout>
     <div class="mb-8 text-center">
         <h2 class="text-2xl font-black tracking-tighter uppercase">Crea tu cuenta</h2>
-        <p class="text-base-content/60 mt-1 text-[10px] font-bold tracking-widest uppercase">
-            Únete a la mejor experiencia
-        </p>
+        <p class="text-base-content/50 mt-2 text-sm">Únete a la mejor experiencia</p>
     </div>
 
     <form method="POST" action="{{ route('register') }}" class="space-y-6">
         @csrf
 
         <x-mary-input
+            omit-error
             label="Nombre completo"
             name="name"
             type="text"
@@ -23,6 +22,7 @@
         <x-base.input-error :messages="$errors->get('name')" class="mt-2" />
 
         <x-mary-input
+            omit-error
             label="Correo"
             name="email"
             type="email"
@@ -35,6 +35,7 @@
         <x-base.input-error :messages="$errors->get('email')" class="mt-2" />
 
         <x-mary-input
+            omit-error
             label="Contraseña"
             name="password"
             type="password"
@@ -46,6 +47,7 @@
         <x-base.input-error :messages="$errors->get('password')" class="mt-2" />
 
         <x-mary-input
+            omit-error
             label="Confirmar contraseña"
             name="password_confirmation"
             type="password"

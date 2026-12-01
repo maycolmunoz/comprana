@@ -4,73 +4,37 @@
     </x-slot>
 
     @php
-        $isApproved = $status === 'approved';
-        $isPending = in_array($status, ['pending', 'in_process'], true) && filled($order->payment_id);
-        $isRefunded = $status === 'refunded';
-        $isChargedBack = $status === 'charged_back';
-        $isInMediation = $status === 'in_mediation';
-        $isMissing = $status === null
-            || (in_array($status, ['pending', 'in_process'], true) && blank($order->payment_id));
-        $canRetry = $isMissing || in_array($status, ['rejected', 'cancelled'], true);
+        $paymentStatus = $order->paymentStatus();
+        $isApproved = $order->isPaid();
+        $isPending = $order->isPaymentPending();
+        $isMissing = $order->isPaymentMissing();
+        $canRetry = $order->canRetryPayment();
 
-        $title = match (true) {
-            $isApproved => 'Pago aprobado',
-            $isPending => 'Pago pendiente',
-            $isRefunded => 'Pago reembolsado',
-            $isChargedBack => 'Pago con contracargo',
-            $isInMediation => 'Pago en mediación',
-            $isMissing => 'Pago no iniciado',
-            default => 'Pago rechazado',
-        };
+        $paymentTitle = $isMissing ? 'Pago no iniciado' : ($paymentStatus?->getTitle() ?? 'Pago no iniciado');
 
-        $description = match (true) {
-            $isApproved => 'Tu compra se realizó correctamente. Ya puedes consultar el estado de tu pedido.',
-            $isPending => 'Mercado Pago está procesando el pago. Si te pidió completar un paso, hazlo desde su correo o app; actualizaremos el estado automáticamente.',
-            $isRefunded => 'El pago fue reembolsado. Si tienes dudas, contacta con nuestro equipo de soporte.',
-            $isChargedBack => 'Mercado Pago reportó un contracargo. Contacta con nuestro equipo de soporte para revisar el caso.',
-            $isInMediation => 'Mercado Pago abrió una mediación sobre este pago. Contacta con nuestro equipo de soporte para revisar el caso.',
-            $isMissing => 'Aún no registramos un pago para este pedido. Si acabas de pagar, espera unos segundos y actualiza el estado antes de intentarlo de nuevo.',
-            default => 'El pago no se completó. Puedes reintentarlo con otro medio de pago.',
-        };
+        $paymentDescription = $isMissing
+            ? 'Aún no registramos un pago para este pedido. Si acabas de pagar, espera unos segundos y actualiza el estado antes de intentarlo de nuevo.'
+            : ($paymentStatus?->getDescription() ?? '');
 
-        $icon = match (true) {
-            $isApproved => 'o-check-circle',
-            $isPending => 'o-clock',
-            $isRefunded => 'o-arrow-uturn-left',
-            $isChargedBack => 'o-exclamation-triangle',
-            $isInMediation => 'o-exclamation-triangle',
-            $isMissing => 'o-credit-card',
-            default => 'o-x-circle',
-        };
-
-        $statusClasses = match (true) {
-            $isApproved => 'bg-success/10 text-success',
-            $isPending => 'bg-warning/10 text-warning',
-            $isRefunded => 'bg-info/10 text-info',
-            $isChargedBack => 'bg-error/10 text-error',
-            $isInMediation => 'bg-warning/10 text-warning',
-            $isMissing => 'bg-base-content/5 text-base-content/60',
-            default => 'bg-error/10 text-error',
-        };
+        $paymentIcon = $isMissing ? 'o-credit-card' : ($paymentStatus?->getIcon() ?? 'o-credit-card');
+        $paymentStatusClasses = $isMissing
+            ? 'bg-base-content/5 text-base-content/60'
+            : ($paymentStatus?->getIconClasses() ?? 'bg-base-content/5 text-base-content/60');
     @endphp
 
-    <div class="mx-auto max-w-7xl px-6 py-12">
-        {{-- Order identity --}}
-        <div class="border-base-content/5 mb-8 flex flex-col gap-4 border-b pb-6 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-                <p class="text-xs font-black tracking-[0.3em] text-red-600 uppercase">
-                    #ORD-{{ str_pad((string) $order->id, 5, '0', STR_PAD_LEFT) }}
-                </p>
-                <p class="text-base-content/40 mt-1 text-[10px] font-bold tracking-widest uppercase">
-                    {{ $order->created_at->format('d/m/Y h:i A') }}
-                </p>
-            </div>
+    <x-base.page-container class="py-10 sm:py-12">
+        <a
+            href="{{ route('orders.index') }}"
+            class="text-base-content/40 group mb-5 inline-flex items-center gap-2 text-[10px] font-black tracking-widest uppercase transition-colors hover:text-red-600"
+        >
+            <x-mary-icon name="o-arrow-left" class="h-3 w-3 transition-transform group-hover:-translate-x-1" />
+            Volver a mis pedidos
+        </a>
 
-            <x-base.status-badge :status="$order->status" :icon="$order->status->getIcon()" />
-        </div>
+        <x-orders.identity :$order class="mb-8" />
 
         @if ($isApproved && filled($order->stock_shortage))
-            <div class="bg-warning/10 text-warning border-warning/20 mb-8 rounded-3xl border p-6">
+            <div class="bg-warning/10 text-warning border-warning/20 mb-8 rounded-3xl border p-6" role="alert">
                 <div class="flex items-start gap-4">
                     <x-mary-icon name="o-exclamation-triangle" class="mt-0.5 h-6 w-6 shrink-0" />
 
@@ -85,26 +49,24 @@
             </div>
         @endif
 
-        <div class="grid grid-cols-1 items-start gap-8 lg:grid-cols-3">
-            {{-- Products --}}
-            <div class="lg:col-span-2">
+        <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-12 xl:gap-8">
+            <div class="lg:col-span-7 xl:col-span-8">
                 @include('orders.partials.items', [
                     'items' => $order->items,
                     'total' => $order->total,
                 ])
             </div>
 
-            {{-- Payment and delivery --}}
-            <aside class="space-y-6">
-                <x-base.section-card>
+            <aside class="space-y-6 lg:col-span-5 xl:col-span-4">
+                <x-base.section-card padding="compact">
                     <div class="flex items-start gap-4">
-                        <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl {{ $statusClasses }}">
-                            <x-mary-icon :name="$icon" class="h-6 w-6" />
+                        <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl {{ $paymentStatusClasses }}">
+                            <x-mary-icon :name="$paymentIcon" class="h-6 w-6" />
                         </div>
 
                         <div class="min-w-0">
-                            <h2 class="text-xl font-black tracking-tighter uppercase">{{ $title }}</h2>
-                            <p class="text-base-content/60 mt-2 text-sm leading-relaxed">{{ $description }}</p>
+                            <h2 class="text-xl font-black tracking-tighter uppercase">{{ $paymentTitle }}</h2>
+                            <p class="text-base-content/60 mt-2 text-sm leading-relaxed">{{ $paymentDescription }}</p>
                         </div>
                     </div>
 
@@ -155,7 +117,7 @@
                     </div>
 
                     <div class="border-base-content/5 mt-6 border-t pt-6">
-                        <h3 class="text-base-content/30 text-[9px] font-black tracking-[0.3em] uppercase">Entrega</h3>
+                        <h3 class="text-base-content/30 text-[10px] font-black tracking-[0.3em] uppercase">Entrega</h3>
                         <p class="mt-2 text-sm leading-relaxed font-bold">
                             {{ $order->address ?: 'Sin dirección registrada' }}
                         </p>
@@ -165,15 +127,21 @@
                     </div>
                 </x-base.section-card>
 
-                <x-mary-button
-                    :link="route('orders.index')"
-                    label="Ver mis pedidos"
-                    icon="o-document-text"
-                    class="btn-ghost w-full rounded-2xl text-xs font-black tracking-widest uppercase"
-                />
+                <div class="space-y-3">
+                    <x-mary-button
+                        :link="route('carts.index')"
+                        label="Ir a mis carritos"
+                        icon="o-shopping-cart"
+                        class="btn-ghost w-full rounded-2xl text-xs font-black tracking-widest uppercase"
+                    />
+
+                    <p class="text-base-content/40 px-4 text-center text-xs leading-relaxed">
+                        Tu carrito se conserva para que puedas repetir esta compra cuando quieras.
+                    </p>
+                </div>
             </aside>
         </div>
-    </div>
+    </x-base.page-container>
 
     @if ($isPending)
         <script>
@@ -185,6 +153,16 @@
                 let attempts = 0;
                 let timer = null;
 
+                function stopPolling(message) {
+                    clearInterval(timer);
+
+                    if (refreshMessage) {
+                        refreshMessage.textContent = message;
+                    }
+
+                    refreshButton?.classList.remove('hidden');
+                }
+
                 async function refreshPaymentStatus() {
                     try {
                         const response = await fetch(statusUrl, {
@@ -192,13 +170,20 @@
                         });
 
                         if (!response.ok) {
+                            attempts++;
+
+                            if (attempts >= maxAttempts) {
+                                stopPolling(
+                                    'No pudimos consultar el estado del pago. Actualiza la página para intentarlo de nuevo.',
+                                );
+                            }
+
                             return;
                         }
 
                         const data = await response.json();
 
                         if (data.paid || ['rejected', 'cancelled', 'refunded'].includes(data.status)) {
-                            clearInterval(timer);
                             window.location.reload();
 
                             return;
@@ -207,12 +192,15 @@
                         attempts++;
 
                         if (attempts >= maxAttempts) {
-                            clearInterval(timer);
-                            refreshMessage.textContent = 'Seguimos esperando la confirmación de Mercado Pago.';
-                            refreshButton.classList.remove('hidden');
+                            stopPolling('Seguimos esperando la confirmación de Mercado Pago.');
                         }
                     } catch {
                         // A network hiccup should not break the page; retry on the next tick.
+                        attempts++;
+
+                        if (attempts >= maxAttempts) {
+                            stopPolling('No pudimos consultar el estado del pago. Actualiza la página para intentarlo de nuevo.');
+                        }
                     }
                 }
 

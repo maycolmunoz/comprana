@@ -73,7 +73,7 @@ function orderForCart(User $buyer, Cart $cart, array $attributes = []): Order
     ], $attributes));
 }
 
-it('stores the order items and clears the cart when creating an order', function () {
+it('stores the order items and keeps the cart for reuse', function () {
     $buyer = User::factory()->create(['phone' => '3001234567', 'address' => 'Calle 1']);
     $cart = cartWithProduct($buyer, 2, 1000);
     $product = $cart->products->first();
@@ -94,7 +94,38 @@ it('stores the order items and clears the cart when creating an order', function
         ->and($order->items[0]['title'])->toBe($product->name)
         ->and($order->items[0]['quantity'])->toBe(2)
         ->and((int) $order->items[0]['unit_price'])->toBe(1000)
-        ->and($cart->fresh()->products)->toBeEmpty();
+        ->and($cart->fresh()->products)->toHaveCount(1)
+        ->and((int) $cart->fresh()->products->first()->pivot->cant)->toBe(2);
+});
+
+it('can reuse the same cart for a second order', function () {
+    $buyer = User::factory()->create(['phone' => '3001234567', 'address' => 'Calle 1']);
+    $cart = cartWithProduct($buyer, 2, 1000);
+
+    actingAs($buyer);
+
+    Livewire::test('orders.order', ['cart' => $cart])
+        ->set('phone', '3001234567')
+        ->set('address', 'Calle 1')
+        ->call('placeOrder');
+
+    Livewire::test('orders.order', ['cart' => $cart->fresh(['products'])])
+        ->set('phone', '3001234567')
+        ->set('address', 'Calle 1')
+        ->call('placeOrder');
+
+    expect(Order::count())->toBe(2)
+        ->and($cart->fresh()->products)->toHaveCount(1);
+});
+
+it('forbids ordering from another user cart', function () {
+    $owner = User::factory()->create();
+    $other = User::factory()->create();
+    $cart = cartWithProduct($owner);
+
+    actingAs($other);
+
+    Livewire::test('orders.order', ['cart' => $cart])->assertStatus(403);
 });
 
 it('lets a buyer without phone or address fill them when placing an order', function () {
@@ -113,6 +144,36 @@ it('lets a buyer without phone or address fill them when placing an order', func
 
     expect(Order::first()->phone)->toBe('3001234567')
         ->and(Order::first()->address)->toBe('Calle 1');
+});
+
+it('rejects a phone number that is not exactly ten digits', function () {
+    $buyer = User::factory()->create();
+    $cart = cartWithProduct($buyer);
+
+    actingAs($buyer);
+
+    Livewire::test('orders.order', ['cart' => $cart])
+        ->set('phone', '30012ABC67')
+        ->set('address', 'Calle 1')
+        ->call('placeOrder')
+        ->assertHasErrors(['phone' => 'digits']);
+
+    expect(Order::count())->toBe(0);
+});
+
+it('rejects an address made only of spaces', function () {
+    $buyer = User::factory()->create();
+    $cart = cartWithProduct($buyer);
+
+    actingAs($buyer);
+
+    Livewire::test('orders.order', ['cart' => $cart])
+        ->set('phone', '3001234567')
+        ->set('address', '     ')
+        ->call('placeOrder')
+        ->assertHasErrors(['address']);
+
+    expect(Order::count())->toBe(0);
 });
 
 it('does not create an order when the cart has insufficient stock', function () {
@@ -431,6 +492,27 @@ it('applies the payment on the success redirect', function () {
         ->assertSee('Pago aprobado');
 
     expect($order->fresh()->payment_status)->toBe('approved');
+});
+
+it('keeps the order page working when Mercado Pago cannot fetch the returned payment', function () {
+    $buyer = User::factory()->create();
+    $order = Order::factory()->create([
+        'customer_id' => $buyer->id,
+        'total' => 2000,
+        'invoice' => null,
+    ]);
+
+    Http::preventStrayRequests();
+    Http::fake([
+        'api.mercadopago.com/v1/payments/123' => Http::response(['message' => 'error'], 500),
+        'api.mercadopago.com/v1/payments/search*' => Http::response(['results' => []]),
+    ]);
+
+    $this->withoutVite();
+
+    actingAs($buyer)
+        ->get(route('orders.complete', ['order' => $order, 'payment_id' => '123']))
+        ->assertOk();
 });
 
 it('warns the customer when the approved order ran out of stock', function () {
@@ -993,7 +1075,7 @@ it('does not offer a new payment while the payment is pending', function () {
         ->assertSeeText('Pago pendiente')
         ->assertDontSeeText('Pagar ahora')
         ->assertDontSeeText('Reintentar pago')
-        ->assertSeeText('Ver mis pedidos');
+        ->assertSeeText('Volver a mis pedidos');
 });
 
 it('does not start a payment when the order total does not match its items', function () {

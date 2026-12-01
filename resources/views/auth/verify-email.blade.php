@@ -1,14 +1,14 @@
 <x-guest-layout>
     <div class="mb-8 text-center">
         <h2 class="text-2xl font-black tracking-tighter uppercase">Verifica tu cuenta</h2>
-        <p class="text-base-content/60 mt-2 px-4 text-[10px] leading-relaxed font-bold tracking-widest uppercase">
+        <p class="text-base-content/50 mt-2 px-2 text-sm leading-relaxed">
             ¡Gracias por unirte! Antes de comenzar, por favor verifica tu correo pulsando el enlace que te acabamos de
             enviar. Si no lo recibiste, con gusto te enviaremos otro.
         </p>
     </div>
 
     @if (session('status') == 'verification-link-sent')
-        <div class="bg-success/10 border-success/20 text-success mb-6 rounded-2xl border p-4 text-center text-[10px] font-bold tracking-widest uppercase">
+        <div class="bg-success/10 border-success/20 text-success mb-6 rounded-2xl border p-4 text-center text-sm">
             Se ha enviado un nuevo enlace de verificación a tu correo.
         </div>
     @endif

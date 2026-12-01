@@ -168,6 +168,7 @@ return [
         'available' => 'disponible',
         'birthday' => 'cumpleaños',
         'body' => 'contenido',
+        'cartName' => 'nombre del carrito',
         'city' => 'ciudad',
         'color' => 'color',
         'company' => 'compañía',

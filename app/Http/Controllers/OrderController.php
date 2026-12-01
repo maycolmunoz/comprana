@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Models\Cart;
 use App\Models\Order;
@@ -25,22 +24,71 @@ class OrderController extends Controller
      */
     public function index(): View
     {
-        return view('orders.index', [
-            'orderStatuses' => OrderStatus::cases(),
-        ]);
+        return view('orders.index');
     }
 
     /**
      * Show the form for creating a new resource.
      */
-    public function create(int $id): View
+    public function create(Cart $cart): View
     {
-        $cart = Cart::findOrFail($id);
         $this->authorize('view', $cart);
 
         return view('orders.create', [
-            'cart' => $cart,
+            'cart' => $cart->load('products'),
         ]);
+    }
+
+    public function prepareOrder(Cart $cart, Request $request): RedirectResponse
+    {
+        $this->authorize('view', $cart);
+
+        $cart->load('products');
+        $requestedQuantities = $request->input('quantities', []);
+
+        if (! is_array($requestedQuantities)) {
+            return redirect()
+                ->route('carts.show', $cart)
+                ->withErrors(['quantities' => 'Revisa las cantidades del carrito.']);
+        }
+
+        $quantities = [];
+
+        foreach ($cart->products as $product) {
+            $rawQuantity = $requestedQuantities[$product->id] ?? $product->pivot->cant;
+
+            if (! is_scalar($rawQuantity) || ! ctype_digit((string) $rawQuantity)) {
+                return redirect()
+                    ->route('carts.show', $cart)
+                    ->withErrors(['quantities' => 'Revisa las cantidades: deben ser números enteros mayores a cero.']);
+            }
+
+            $quantity = (int) $rawQuantity;
+
+            if ($quantity < 1) {
+                return redirect()
+                    ->route('carts.show', $cart)
+                    ->withErrors(['quantities' => 'Revisa las cantidades: deben ser números enteros mayores a cero.']);
+            }
+
+            if ($quantity > $product->stock) {
+                $message = $product->stock < 1
+                    ? "{$product->name} no tiene existencias. Elimínalo para continuar."
+                    : "Ajusta la cantidad de {$product->name}: ".($product->stock === 1 ? 'solo queda 1 unidad.' : "solo quedan {$product->stock} unidades.");
+
+                return redirect()
+                    ->route('carts.show', $cart)
+                    ->withErrors(['quantities' => $message]);
+            }
+
+            $quantities[$product->id] = $quantity;
+        }
+
+        foreach ($quantities as $productId => $quantity) {
+            $cart->products()->updateExistingPivot($productId, ['cant' => $quantity]);
+        }
+
+        return redirect()->route('orders.create', ['cart' => $cart]);
     }
 
     public function payOrder(Order $order, Request $request, MercadoPagoService $mercadopago): View|RedirectResponse
@@ -204,36 +252,54 @@ class OrderController extends Controller
         if ($order->isPaid()) {
             $mercadopago->syncPayment($order);
 
-            return view('orders.payComplete', [
-                'order' => $order,
-                'status' => 'approved',
-            ]);
+            return view('orders.payComplete', ['order' => $order]);
         }
 
         $paymentId = $request->input('payment_id') ?? $request->input('collection_id');
 
         if (! is_string($paymentId) || $paymentId === '') {
-            return view('orders.payComplete', [
-                'order' => $order,
-                'status' => $mercadopago->syncPayment($order),
+            $mercadopago->syncPayment($order);
+
+            return view('orders.payComplete', ['order' => $order]);
+        }
+
+        $payment = null;
+        $paymentFetchFailed = false;
+
+        try {
+            $payment = $mercadopago->fetchPayment($paymentId);
+        } catch (Throwable $exception) {
+            $paymentFetchFailed = true;
+
+            Log::warning('Could not fetch the Mercado Pago payment returned to the order page.', [
+                'order_id' => $order->id,
+                'payment_id' => $paymentId,
+                'reason' => $exception->getMessage(),
             ]);
         }
 
-        $payment = $mercadopago->fetchPayment($paymentId);
-
         if (! $payment) {
-            abort(404);
+            if (! $paymentFetchFailed) {
+                abort(404);
+            }
+
+            $mercadopago->syncPayment($order);
+
+            return view('orders.payComplete', ['order' => $order]);
         }
 
         try {
             $mercadopago->applyPayment($order, $payment);
         } catch (RuntimeException) {
             abort(403);
+        } catch (Throwable $exception) {
+            Log::warning('Could not apply the Mercado Pago payment returned to the order page.', [
+                'order_id' => $order->id,
+                'payment_id' => $paymentId,
+                'reason' => $exception->getMessage(),
+            ]);
         }
 
-        return view('orders.payComplete', [
-            'order' => $order,
-            'status' => $order->payment_status,
-        ]);
+        return view('orders.payComplete', ['order' => $order]);
     }
 }

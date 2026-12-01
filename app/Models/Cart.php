@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Support\Collection;
 
 class Cart extends Model
 {
@@ -37,6 +38,16 @@ class Cart extends Model
     public function products(): BelongsToMany
     {
         return $this->belongsToMany(Product::class, 'cart_product', 'cart_id', 'product_id')->withPivot('cant');
+    }
+
+    /**
+     * @return Collection<int, Product>
+     */
+    public function productsWithInsufficientStock(): Collection
+    {
+        return $this->products
+            ->filter(fn (Product $product): bool => $product->stock < (int) $product->pivot->cant)
+            ->values();
     }
 
     public function total(): int

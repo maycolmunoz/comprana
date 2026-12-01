@@ -2,7 +2,7 @@
     <header class="mb-8">
         <h2 class="text-base-content text-2xl font-black tracking-tighter uppercase">Información del perfil</h2>
 
-        <p class="text-base-content/40 mt-1 text-[10px] font-bold tracking-widest uppercase">
+        <p class="text-base-content/50 mt-1 text-sm">
             Actualiza la información de tu perfil y dirección de correo electrónico.
         </p>
     </header>
@@ -15,9 +15,10 @@
         @csrf
         @method('patch')
 
-        <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+        <div class="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-1">
             <div>
                 <x-mary-input
+                    omit-error
                     label="Nombre"
                     name="name"
                     type="text"
@@ -33,6 +34,7 @@
 
             <div class="space-y-2">
                 <x-mary-input
+                    omit-error
                     label="Correo"
                     name="email"
                     type="email"
@@ -46,35 +48,37 @@
 
                 @if ($user instanceof \Illuminate\Contracts\Auth\MustVerifyEmail && ! $user->hasVerifiedEmail())
                     <div class="bg-warning/10 border-warning/20 rounded-xl border px-4 py-2">
-                        <p class="text-warning text-[10px] font-black tracking-widest uppercase">
+                        <p class="text-warning text-xs leading-relaxed">
                             Tu correo no está verificado.
                             <button
                                 form="send-verification"
-                                class="ml-2 uppercase underline transition-colors hover:underline"
+                                class="ml-1 font-bold uppercase underline transition-colors hover:underline"
                             >
                                 Reenviar verificación
                             </button>
                         </p>
 
                         @if (session('status') === 'verification-link-sent')
-                            <p class="text-success mt-1 text-[8px] font-bold tracking-widest uppercase">
-                                Se ha enviado un nuevo enlace a tu correo.
-                            </p>
+                            <p class="text-success mt-1 text-xs">Se ha enviado un nuevo enlace a tu correo.</p>
                         @endif
                     </div>
                 @endif
             </div>
         </div>
 
-        <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+        <div class="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-1">
             <div>
                 <x-mary-input
+                    omit-error
                     label="Teléfono"
                     name="phone"
-                    type="text"
+                    type="tel"
+                    inputmode="numeric"
+                    maxlength="10"
                     icon="o-phone"
                     value="{{ old('phone', $user->phone) }}"
-                    placeholder="Ej: 300 123 4567"
+                    placeholder="Ej: 3001234567"
+                    autocomplete="tel"
                     class="bg-base-content/5 border-none focus:ring-red-600/20"
                 />
                 <x-base.input-error :messages="$errors->get('phone')" />
@@ -82,6 +86,7 @@
 
             <div>
                 <x-mary-input
+                    omit-error
                     label="Dirección"
                     name="address"
                     type="text"
@@ -111,7 +116,7 @@
                     class="text-success flex items-center gap-2"
                 >
                     <x-mary-icon name="o-check-circle" class="h-4 w-4" />
-                    <span class="text-[10px] font-black tracking-widest uppercase">Actualizado con éxito</span>
+                    <span class="text-xs font-bold">Actualizado con éxito</span>
                 </div>
             @endif
         </div>

@@ -25,6 +25,30 @@ it('calculates the cart total from quantities and prices', function () {
     expect($cart->fresh(['products'])->total())->toBe(10500);
 });
 
+it('detects cart products above the current stock', function () {
+    $user = User::factory()->create();
+    $cart = $user->carts()->first();
+    $product = Product::factory()->create(['stock' => 1]);
+    $cart->products()->attach($product, ['cant' => 3]);
+
+    expect($cart->fresh(['products'])->productsWithInsufficientStock())->toHaveCount(1);
+});
+
+it('updates the cart quantity from the stepper', function () {
+    $user = User::factory()->create();
+    $cart = $user->carts()->first();
+    $product = Product::factory()->create(['stock' => 5]);
+    $cart->products()->attach($product, ['cant' => 1]);
+
+    actingAs($user);
+
+    Livewire::test('carts.product', ['product' => $product, 'cart' => $cart, 'quantity' => 1])
+        ->call('increment')
+        ->assertSet('quantity', '2');
+
+    expect((int) $cart->fresh()->products->first()->pivot->cant)->toBe(2);
+});
+
 it('opens the rename modal with the cart name', function () {
     $user = User::factory()->create();
     $cart = $user->carts()->first();
@@ -136,6 +160,182 @@ it('rejects a quantity below one', function () {
         ->set('quantity', 0)
         ->call('updateQuantity')
         ->assertHasErrors(['quantity']);
+});
+
+it('rejects an empty quantity instead of crashing', function () {
+    $user = User::factory()->create();
+    $cart = $user->carts()->first();
+    $product = Product::factory()->create(['name' => 'Producto F', 'stock' => 3]);
+    $cart->products()->attach($product, ['cant' => 1]);
+
+    actingAs($user);
+
+    Livewire::test('carts.product', ['product' => $product, 'cart' => $cart, 'quantity' => 1])
+        ->set('quantity', '')
+        ->assertOk()
+        ->call('updateQuantity')
+        ->assertHasErrors(['quantity']);
+
+    expect((int) $cart->fresh()->products->first()->pivot->cant)->toBe(1);
+});
+
+it('rejects a decimal quantity instead of crashing', function () {
+    $user = User::factory()->create();
+    $cart = $user->carts()->first();
+    $product = Product::factory()->create(['name' => 'Producto G', 'stock' => 3]);
+    $cart->products()->attach($product, ['cant' => 1]);
+
+    actingAs($user);
+
+    Livewire::test('carts.product', ['product' => $product, 'cart' => $cart, 'quantity' => 1])
+        ->set('quantity', '1.5')
+        ->assertOk()
+        ->call('updateQuantity')
+        ->assertHasErrors(['quantity']);
+
+    expect((int) $cart->fresh()->products->first()->pivot->cant)->toBe(1);
+});
+
+it('sends a structured notification when adding a product', function () {
+    $user = User::factory()->create();
+    $product = Product::factory()->create(['name' => 'Producto I', 'stock' => 5]);
+
+    actingAs($user);
+
+    Livewire::test('products.details')
+        ->call('loadProduct', $product->id)
+        ->set('quantity', 1)
+        ->call('addToCart')
+        ->assertDispatched('notification', fn (string $name, array $params): bool => $name === 'notification'
+            && ($params['message'] ?? null) === 'Se agregaron 1 de Producto I a tu carrito'
+            && ($params['type'] ?? null) === 'success');
+});
+
+it('caps adding a product at the available stock and warns', function () {
+    $user = User::factory()->create();
+    $cart = $user->carts()->first();
+    $product = Product::factory()->create(['name' => 'Producto J', 'stock' => 4]);
+    $cart->products()->attach($product, ['cant' => 3]);
+
+    actingAs($user);
+
+    Livewire::test('products.details')
+        ->call('loadProduct', $product->id)
+        ->set('quantity', 2)
+        ->call('addToCart')
+        ->assertDispatched('notification', fn (string $name, array $params): bool => $name === 'notification'
+            && str_contains((string) ($params['message'] ?? ''), 'Solo se agregaron 1 de 2')
+            && ($params['type'] ?? null) === 'warning');
+
+    expect((int) $cart->fresh()->products->first()->pivot->cant)->toBe(4);
+});
+
+it('adds the selected quantity when the product is already in the cart', function () {
+    $user = User::factory()->create();
+    $product = Product::factory()->create(['name' => 'Producto H', 'stock' => 5]);
+
+    actingAs($user);
+
+    Livewire::test('products.details')
+        ->call('loadProduct', $product->id)
+        ->set('quantity', 1)
+        ->call('addToCart')
+        ->set('quantity', 1)
+        ->call('addToCart');
+
+    expect((int) $user->activeCart->fresh()->products->first()->pivot->cant)->toBe(2);
+});
+
+it('rejects a cart name made only of spaces', function () {
+    $user = User::factory()->create();
+    $cart = $user->carts()->first();
+
+    actingAs($user);
+
+    Livewire::test('carts.list')
+        ->set('editingCartId', $cart->id)
+        ->set('cartName', '  ')
+        ->call('renameCart')
+        ->assertHasErrors(['cartName']);
+
+    expect($cart->fresh()->name)->toBe($cart->name);
+});
+
+it('uses a translated cart name in validation messages', function () {
+    $user = User::factory()->create();
+    $cart = $user->carts()->first();
+
+    actingAs($user);
+
+    $component = Livewire::test('carts.list')
+        ->set('editingCartId', $cart->id)
+        ->set('cartName', '')
+        ->call('renameCart');
+
+    expect($component->errors()->first('cartName'))->toContain('nombre del carrito');
+});
+
+it('prepares the cart quantities before checkout', function () {
+    $user = User::factory()->create();
+    $cart = $user->carts()->first();
+    $product = Product::factory()->create(['stock' => 5]);
+    $cart->products()->attach($product, ['cant' => 1]);
+
+    actingAs($user);
+
+    $this->post(route('orders.prepare', ['cart' => $cart]), [
+        'quantities' => [$product->id => 4],
+    ])->assertRedirect(route('orders.create', ['cart' => $cart]));
+
+    expect((int) $cart->fresh()->products->first()->pivot->cant)->toBe(4);
+});
+
+it('rejects a cart quantity over stock before checkout', function () {
+    $user = User::factory()->create();
+    $cart = $user->carts()->first();
+    $product = Product::factory()->create(['stock' => 2]);
+    $cart->products()->attach($product, ['cant' => 1]);
+
+    actingAs($user);
+
+    $this->from(route('carts.show', $cart))
+        ->post(route('orders.prepare', ['cart' => $cart]), [
+            'quantities' => [$product->id => 3],
+        ])
+        ->assertRedirect(route('carts.show', $cart))
+        ->assertSessionHasErrors('quantities');
+
+    expect((int) $cart->fresh()->products->first()->pivot->cant)->toBe(1);
+});
+
+it('rejects malformed cart quantities before checkout', function () {
+    $user = User::factory()->create();
+    $cart = $user->carts()->first();
+    $product = Product::factory()->create(['stock' => 5]);
+    $cart->products()->attach($product, ['cant' => 1]);
+
+    actingAs($user);
+
+    $this->from(route('carts.show', $cart))
+        ->post(route('orders.prepare', ['cart' => $cart]), [
+            'quantities' => [$product->id => '2.5'],
+        ])
+        ->assertRedirect(route('carts.show', $cart))
+        ->assertSessionHasErrors('quantities');
+
+    expect((int) $cart->fresh()->products->first()->pivot->cant)->toBe(1);
+});
+
+it('forbids preparing another user cart', function () {
+    $owner = User::factory()->create();
+    $other = User::factory()->create();
+    $cart = $owner->carts()->first();
+
+    actingAs($other);
+
+    $this->post(route('orders.prepare', ['cart' => $cart]), [
+        'quantities' => [],
+    ])->assertForbidden();
 });
 
 it('forbids opening another user cart', function () {

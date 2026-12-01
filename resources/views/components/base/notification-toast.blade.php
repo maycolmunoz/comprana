@@ -35,7 +35,11 @@
         <div class="grow">
             <p class="text-sm leading-tight font-bold" x-text="message"></p>
         </div>
-        <button @click="open = false" class="opacity-30 transition-opacity hover:opacity-100">
+        <button
+            @click="open = false"
+            class="opacity-30 transition-opacity hover:opacity-100"
+            aria-label="Cerrar notificación"
+        >
             <x-mary-icon name="o-x-mark" class="h-4 w-4" />
         </button>
     </div>

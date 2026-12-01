@@ -71,6 +71,28 @@ class Order extends Model
         return 'Factura #'.str_pad((string) $this->id, 5, '0', STR_PAD_LEFT);
     }
 
+    public function reference(): string
+    {
+        return '#ORD-'.str_pad((string) $this->id, 5, '0', STR_PAD_LEFT);
+    }
+
+    public function itemsCount(): int
+    {
+        return count($this->items ?? []);
+    }
+
+    public function itemsSummary(int $limit = 3): string
+    {
+        $titles = collect($this->items ?? [])
+            ->pluck('title')
+            ->filter()
+            ->values();
+
+        $summary = $titles->take($limit)->implode(', ');
+
+        return $titles->count() > $limit ? $summary.'…' : $summary;
+    }
+
     public function stockShortageLabel(): string
     {
         return collect($this->stock_shortage ?? [])
@@ -115,6 +137,26 @@ class Order extends Model
     {
         return filled($this->payment_id)
             && $this->hasPaymentStatus(PaymentStatus::Pending, PaymentStatus::InProcess);
+    }
+
+    public function isPaymentMissing(): bool
+    {
+        return $this->paymentStatus() === null
+            || ($this->hasPaymentStatus(PaymentStatus::Pending, PaymentStatus::InProcess) && blank($this->payment_id));
+    }
+
+    public function hasFailedPayment(): bool
+    {
+        return $this->hasPaymentStatus(PaymentStatus::Rejected, PaymentStatus::Cancelled);
+    }
+
+    public function failedPaymentLabel(): ?string
+    {
+        return match ($this->paymentStatus()) {
+            PaymentStatus::Rejected => 'rechazado',
+            PaymentStatus::Cancelled => 'cancelado',
+            default => null,
+        };
     }
 
     public function canRetryPayment(): bool

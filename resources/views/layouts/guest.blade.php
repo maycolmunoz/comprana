@@ -23,7 +23,7 @@
         </div>
 
         <div class="w-full sm:max-w-md">
-            <div class="bg-base-100/90 relative overflow-hidden rounded-[2.5rem] border border-white/50 px-8 py-10 shadow-2xl shadow-red-900/5 backdrop-blur-2xl">
+            <div class="bg-base-100/90 border-base-content/5 relative overflow-hidden rounded-[2.5rem] border px-8 py-10 shadow-2xl shadow-red-900/5 backdrop-blur-2xl">
                 <div class="absolute top-0 left-0 h-1 w-full bg-linear-to-r from-transparent via-red-600/20 to-transparent"></div>
 
                 <div class="relative z-10">{{ $slot }}</div>

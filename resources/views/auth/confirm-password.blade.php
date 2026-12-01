@@ -1,15 +1,14 @@
 <x-guest-layout>
     <div class="mb-8 text-center">
         <h2 class="text-2xl font-black tracking-tighter uppercase">Área segura</h2>
-        <p class="text-base-content/60 mt-1 text-[10px] font-bold tracking-widest uppercase">
-            Por favor, confirma tu contraseña antes de continuar.
-        </p>
+        <p class="text-base-content/50 mt-2 text-sm">Por favor, confirma tu contraseña antes de continuar.</p>
     </div>
 
     <form method="POST" action="{{ route('password.confirm') }}" class="space-y-6">
         @csrf
 
         <x-mary-input
+            omit-error
             label="Tu contraseña"
             name="password"
             type="password"

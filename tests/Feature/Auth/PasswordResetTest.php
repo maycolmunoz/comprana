@@ -23,6 +23,16 @@ test('reset password link can be requested', function () {
     Notification::assertSentTo($user, ResetPassword::class);
 });
 
+test('password reset request does not reveal whether an email exists', function () {
+    Notification::fake();
+
+    $this->from('/forgot-password')
+        ->post('/forgot-password', ['email' => 'nobody@example.com'])
+        ->assertRedirect('/forgot-password')
+        ->assertSessionHasNoErrors()
+        ->assertSessionHas('status', __('passwords.sent'));
+});
+
 test('reset password screen can be rendered', function () {
     Notification::fake();
 

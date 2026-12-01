@@ -30,7 +30,9 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/carritos/{cart}', [CartController::class, 'show'])->name('carts.show');
 
-    Route::get('/carritos/{id}/ordenar', [OrderController::class, 'create'])->name('orders.create');
+    Route::get('/carritos/{cart}/ordenar', [OrderController::class, 'create'])->name('orders.create');
+
+    Route::post('/carritos/{cart}/ordenar', [OrderController::class, 'prepareOrder'])->name('orders.prepare');
 
     Route::get('/pedidos/{order}/pagar', [OrderController::class, 'payOrder'])->name('orders.pay');
 

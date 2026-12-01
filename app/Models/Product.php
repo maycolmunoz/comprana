@@ -39,7 +39,7 @@ class Product extends Model
 
     public function scopeSearch(Builder $query, string $search = ''): void
     {
-        $query->where('name', 'LIKE', "%{$search}%");
+        $query->where('name', 'LIKE', '%'.addcslashes($search, '\\%_').'%');
     }
 
     protected function inStock(): Attribute

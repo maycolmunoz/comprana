@@ -147,15 +147,14 @@ new class extends Component
 
     {{-- Cart Cards Grid --}}
     @foreach ($carts as $cart)
-        <div class="group relative">
+        <div wire:key="cart-{{ $cart->id }}" class="group relative">
             {{-- Active Glow Effect --}}
             @if ($cart->active)
                 <div class="absolute -inset-0.5 rounded-[2.5rem] bg-linear-to-r from-red-600 to-red-400 opacity-20 blur transition duration-1000 group-hover:opacity-40 group-hover:duration-200"></div>
             @endif
 
             <div
-                wire:key="cart-{{ $cart->id }}"
-                class="relative bg-base-100 border {{ $cart->active ? 'border-red-600/30 shadow-2xl shadow-red-900/10' : 'border-base-content/5 shadow-xl shadow-base-content/5' }} rounded-[2.5rem] overflow-hidden transition-all duration-500 hover:-translate-y-2"
+                class="relative bg-base-100 border {{ $cart->active ? 'border-red-600/30 shadow-2xl shadow-red-900/10' : 'border-base-content/5 shadow-xl shadow-red-900/5' }} rounded-[2.5rem] overflow-hidden transition-all duration-500 hover:-translate-y-2"
             >
                 {{-- Header with Icon & Active Toggle --}}
                 <div class="flex items-center justify-between p-6 pb-0">
@@ -165,7 +164,7 @@ new class extends Component
 
                     <div class="flex items-center gap-2">
                         @if ($cart->active)
-                            <span class="text-[8px] font-black tracking-[0.2em] text-red-600 uppercase">Activo</span>
+                            <span class="text-[10px] font-black tracking-[0.2em] text-red-600 uppercase">Activo</span>
                         @endif
                         <div class="form-control">
                             <label class="label cursor-pointer p-0">
@@ -175,6 +174,7 @@ new class extends Component
                                     {{ $cart->active ? 'checked disabled' : '' }}
                                     wire:loading.attr="disabled"
                                     wire:click="activateCart({{ $cart->id }})"
+                                    aria-label="Activar carrito {{ $cart->name }}"
                                 />
                             </label>
                         </div>
@@ -198,7 +198,7 @@ new class extends Component
                             icon="o-eye"
                             label="Ver"
                             :link="route('carts.show', ['cart' => $cart->id])"
-                            class="btn-secondary btn-sm flex-1 rounded-xl text-[10px] font-black tracking-widest uppercase"
+                            class="btn-outline btn-sm flex-1 rounded-xl text-[10px] font-black tracking-widest uppercase"
                         />
                         <x-mary-button
                             icon="o-pencil"
@@ -212,7 +212,7 @@ new class extends Component
                             :disabled="$cart->products_count === 0"
                             wire:click="clearCart({{ $cart->id }})"
                             wire:confirm="¿Deseas vaciar este carrito?"
-                            class="btn-error btn-outline btn-sm col-span-2 w-full rounded-xl border-red-600/20 text-[10px] font-black tracking-widest text-red-600 uppercase hover:border-red-600/40 hover:bg-red-600/10"
+                            class="btn-sm col-span-2 w-full rounded-xl text-[10px] font-black tracking-widest uppercase {{ $cart->products_count === 0 ? 'btn-ghost text-base-content/30' : 'btn-error btn-outline border-red-600/20 text-red-600 hover:border-red-600/40 hover:bg-red-600/10' }}"
                         />
                     </div>
                 </div>

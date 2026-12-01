@@ -3,7 +3,7 @@
     'list' => [],
 ])
 
-<div class="bg-base-100 border-base-content/5 mx-auto my-8 max-w-2xl overflow-hidden rounded-3xl border shadow-xl shadow-red-900/5">
+<div class="bg-base-100 border-base-content/5 mx-auto max-w-2xl overflow-hidden rounded-3xl border shadow-xl shadow-red-900/5">
     <details class="group">
         <summary class="flex cursor-pointer list-none items-center justify-between px-6 py-4 font-bold transition-colors outline-none">
             <div class="flex items-center gap-4">
@@ -19,14 +19,14 @@
             />
         </summary>
 
-        <article class="px-8 pb-6">
+        <article class="px-6 pb-6">
             <div class="via-base-content/5 mb-6 h-px w-full bg-linear-to-r from-transparent to-transparent"></div>
 
             <ul class="space-y-4">
                 @foreach ($list as $li)
                     <li class="flex items-start gap-4">
                         <x-mary-icon name="o-check" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-600" />
-                        <span class="text-base-content/70 text-xs leading-relaxed">{{ $li }}</span>
+                        <span class="text-base-content/70 text-sm leading-relaxed">{{ $li }}</span>
                     </li>
                 @endforeach
             </ul>

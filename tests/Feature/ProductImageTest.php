@@ -3,6 +3,7 @@
 use App\Models\Product;
 use App\Models\Section;
 use Illuminate\Support\Facades\Storage;
+use Livewire\Livewire;
 
 beforeEach(function () {
     Storage::fake('public');
@@ -22,6 +23,18 @@ it('renders a product without images', function () {
     $this->get(route('products.index'))
         ->assertOk()
         ->assertSeeText($product->name);
+});
+
+it('shows the placeholder when a product without images is opened', function () {
+    $product = Product::factory()->create([
+        'name' => 'Producto sin imagen',
+        'images' => null,
+        'stock' => 1,
+    ]);
+
+    Livewire::test('products.details')
+        ->call('loadProduct', $product->id)
+        ->assertSee('product-placeholder.svg', false);
 });
 
 it('deletes an image when it is replaced', function () {

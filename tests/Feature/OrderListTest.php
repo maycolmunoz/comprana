@@ -21,6 +21,32 @@ it('shows translated order status labels in the filters', function () {
         ->assertDontSeeText('en_camino');
 });
 
+it('ignores an unknown order status in the URL', function () {
+    $buyer = User::factory()->create();
+    $order = Order::factory()->create([
+        'customer_id' => $buyer->id,
+        'total' => 5000,
+    ]);
+
+    actingAs($buyer);
+
+    $this->get(route('orders.index', ['status' => 'no_existe']))
+        ->assertOk()
+        ->assertSeeText($order->reference())
+        ->assertDontSeeText('No hay pedidos con este estado');
+});
+
+it('shows a clear empty state when a status filter has no orders', function () {
+    $buyer = User::factory()->create();
+
+    actingAs($buyer);
+
+    $this->get(route('orders.index', ['status' => 'entregado']))
+        ->assertOk()
+        ->assertSeeText('No hay pedidos con este estado')
+        ->assertSeeText('Ver todos los pedidos');
+});
+
 it('shows the real payment status instead of inferring it from the payment id', function () {
     $buyer = User::factory()->create();
     Order::factory()->create([
