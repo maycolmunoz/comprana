@@ -1,14 +1,16 @@
 # Guía de Instalación y Desarrollo 📥
 
-Se recomienda el uso de **Laravel Sail** (Docker) para un entorno de desarrollo consistente.
+Comprana se ejecuta con **Laravel Sail** (Docker) para mantener un entorno de desarrollo consistente.
 
 ## Requisitos Previos
-*   Docker & Docker Compose
-*   Node.js & NPM (para compilación de assets si no usas Sail)
+
+*   Docker y Docker Compose.
+*   Composer 2.
+*   Node.js 20.19+ o 22.12+ (solo si compilas assets fuera de Sail).
 
 ---
 
-## Pasos de Instalación (Sail)
+## Instalación con Sail
 
 1.  **Clonar el repositorio**:
     ```bash
@@ -26,63 +28,100 @@ Se recomienda el uso de **Laravel Sail** (Docker) para un entorno de desarrollo 
     composer install
     ```
 
-4.  **Iniciar servicios con Sail**:
+4.  **Iniciar los servicios**:
     ```bash
-    ./vendor/bin/sail up -d
+    vendor/bin/sail up -d
     ```
 
-5.  **Instalación Automática de la App**:
-    Este comando genera la key, ejecuta migraciones, seeders, vincula el storage, genera roles/permisos y permite crear el primer administrador:
+5.  **Instalar la aplicación**:
     ```bash
-    ./vendor/bin/sail artisan app:install
+    vendor/bin/sail artisan app:install
+    ```
+    El comando genera la `APP_KEY`, ejecuta las migraciones, vincula el almacenamiento, carga las secciones, productos y usuarios de demostración, genera los roles y permisos, y solicita los datos del primer administrador.
+
+6.  **Compilar los assets**:
+    ```bash
+    vendor/bin/sail npm install
+    vendor/bin/sail npm run build
     ```
 
-6.  **Configurar Agente IA**:
-    Configura Laravel Boost para tu agente preferido (opencode, Claude Code, Cursor, etc.):
-    ```bash
-    ./vendor/bin/sail artisan boost:install
-    ```
+> `app:install` es seguro de repetir: conserva la `APP_KEY` existente y no vuelve a sembrar productos si ya hay datos.
 
-7.  **Compilar Assets**:
-    ```bash
-    ./vendor/bin/sail npm install
-    ./vendor/bin/sail npm run build
-    ```
+### Servicios de desarrollo
+
+| Servicio | URL |
+| :--- | :--- |
+| Aplicación | [http://localhost](http://localhost) |
+| Panel administrativo | [http://localhost/admin](http://localhost/admin) |
+| Mailpit (correo local) | [http://localhost:8025](http://localhost:8025) |
+| Vite (modo desarrollo) | [http://localhost:5173](http://localhost:5173) |
+
+Para desarrollo con recarga en caliente, ejecuta `vendor/bin/sail npm run dev` en una terminal aparte.
 
 ---
 
 ## 🔑 Variables de Entorno
 
-El proyecto requiere configurar las siguientes variables en el archivo `.env`:
+Configura estas variables en `.env`:
 
 | Variable | Propósito |
 | :--- | :--- |
-| `DB_*` | Configuración de la base de datos (MySQL/MariaDB). |
-| `MAIL_*` | Configuración para el envío de correos (Mailpit en desarrollo con Sail). |
-| `MP_ACCESS_TOKEN` | Token de acceso de tu aplicación en Mercado Pago. |
+| `APP_URL` | URL pública de la aplicación. Mercado Pago la usa para construir las URLs de retorno. |
+| `DB_*` | Conexión a MySQL/MariaDB (`mysql` es el host del servicio de Sail). |
+| `MAIL_*` | Envío de correos. En desarrollo, Mailpit captura los mensajes en `http://localhost:8025`. |
+| `MP_ACCESS_TOKEN` | Token de acceso de la aplicación en Mercado Pago. |
+| `MP_CURRENCY_ID` | Moneda de los pagos. Por defecto, `COP`. |
+| `MP_WEBHOOK_SECRET` | Secreto para validar la firma de los webhooks de Mercado Pago. |
+
+### Configurar Mercado Pago
+
+1.  Crea una aplicación en el [panel de desarrolladores de Mercado Pago](https://www.mercadopago.com.co/developers/panel/app).
+2.  Copia el **Access Token** en `MP_ACCESS_TOKEN`.
+3.  Define `MP_WEBHOOK_SECRET` con el secreto de la sección **Webhooks**.
+4.  Expón la ruta `POST /webhooks` en una URL pública HTTPS. En local puedes usar un túnel; Mercado Pago no puede notificar a `localhost`.
+
+Si `APP_URL` no es una URL HTTPS pública, la aplicación omite `auto_return` en la preferencia de pago; el flujo sigue funcionando, pero el retorno automático depende de Mercado Pago.
 
 ---
 
-## 💻 Desarrollo y Calidad
+## 👥 Usuarios de Demostración
 
-### Comandos Personalizados
+El seeder local crea estos usuarios con la contraseña `password`:
 
-*   `php artisan app:install`: Realiza todo el setup inicial interactivo (migraciones, seeders, roles, admin). Es seguro repetirlo: conserva la `APP_KEY` y no vuelve a sembrar productos si ya existen.
-*   `php artisan boost:install`: Configura Laravel Boost para tu agente de IA preferido (guías, skills y MCP).
-*   `php artisan model:prune --model=App\Models\Order`: Elimina órdenes sin pago registradas hace más de un mes (programado mensualmente).
+| Correo | Rol |
+| :--- | :--- |
+| `comprador@comprana.test` | Cliente (sin rol administrativo) |
+| `despachador@comprana.test` | `despachador` |
+| `repartidor@comprana.test` | `repartidor` |
 
-### 🧪 Pruebas (Testing)
+El usuario `administrador` se crea durante `app:install` con los datos que ingreses. Solo los usuarios con algún rol pueden acceder al panel `/admin`.
 
-El proyecto utiliza **Pest** para garantizar la estabilidad del código. Para ejecutar la suite completa:
+---
+
+## 💻 Comandos Útiles
+
+### Aplicación
+
+*   `vendor/bin/sail artisan boost:install`: configura Laravel Boost para tu agente de IA (opcional).
+*   `vendor/bin/sail artisan model:prune --model=App\Models\Order`: elimina pedidos sin pago, factura ni estado de pago con más de un mes. Está programado mensualmente.
+
+### Pruebas
 
 ```bash
-./vendor/bin/sail artisan test
+vendor/bin/sail artisan test --compact
 ```
 
-### 🎨 Calidad de Código
-
-Para mantener un estilo de código limpio siguiendo las convenciones de Laravel:
+### Calidad de código
 
 ```bash
-./vendor/bin/sail bin pint
+vendor/bin/sail bin pint
 ```
+
+---
+
+## 🧯 Problemas Frecuentes
+
+*   **Error "Unable to locate file in Vite manifest"**: compila los assets con `vendor/bin/sail npm run build` o inicia Vite con `vendor/bin/sail npm run dev`.
+*   **No llegan correos**: revisa Mailpit en [http://localhost:8025](http://localhost:8025).
+*   **Los webhooks no actualizan el pedido**: verifica que `MP_WEBHOOK_SECRET` esté configurado y que `APP_URL` sea accesible por Mercado Pago.
+*   **Cambios de estilos que no aparecen**: reinicia Vite o vuelve a compilar los assets.
