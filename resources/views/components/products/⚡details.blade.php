@@ -144,17 +144,21 @@ new class extends Component
                 @if (count($images) > 1)
                     <div class="flex flex-wrap gap-3 lg:w-1/4 lg:flex-col">
                         @foreach ($images as $image)
+                            @php
+                                $imageUrl = $product->imageUrl($image);
+                            @endphp
+
                             <button
                                 type="button"
-                                @click="currentImage = @js($image)"
+                                @click="currentImage = @js($imageUrl)"
                                 class="group relative h-20 w-20 overflow-hidden rounded-2xl border-2 transition-all duration-300"
                                 aria-label="Ver imagen {{ $loop->iteration }} de {{ $product->name }}"
-                                :class="currentImage === @js($image) ?
+                                :class="currentImage === @js($imageUrl) ?
                                     'border-red-600 shadow-md shadow-red-600/10 scale-105' :
                                     'border-transparent opacity-60 hover:opacity-100'"
                             >
                                 <img
-                                    src="{{ $product->imageUrl($image) }}"
+                                    src="{{ $imageUrl }}"
                                     class="h-full w-full object-cover"
                                     alt="{{ $product->name }} - imagen {{ $loop->iteration }}"
                                 />

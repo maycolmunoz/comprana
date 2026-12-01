@@ -37,6 +37,22 @@ it('shows the placeholder when a product without images is opened', function () 
         ->assertSee('product-placeholder.svg', false);
 });
 
+it('switches the main image using full image urls', function () {
+    $product = Product::factory()->create([
+        'images' => ['products/first.png', 'products/second.png'],
+        'stock' => 1,
+    ]);
+
+    $html = Livewire::test('products.details')
+        ->call('loadProduct', $product->id)
+        ->html();
+
+    preg_match_all("/currentImage = '([^']*)'/", $html, $matches);
+
+    expect($matches[1])->not->toBeEmpty()
+        ->each->toStartWith('http');
+});
+
 it('deletes an image when it is replaced', function () {
     Storage::disk('public')->put('products/old.png', 'old');
     Storage::disk('public')->put('products/new.png', 'new');
