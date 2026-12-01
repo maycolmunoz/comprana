@@ -36,6 +36,16 @@ it('ignores an unknown order status in the URL', function () {
         ->assertDontSeeText('No hay pedidos con este estado');
 });
 
+it('ignores an unknown status set from the interface', function () {
+    $buyer = User::factory()->create();
+
+    actingAs($buyer);
+
+    Livewire::test('orders.list')
+        ->call('setStatus', 'no_existe')
+        ->assertSet('status', '');
+});
+
 it('shows a clear empty state when a status filter has no orders', function () {
     $buyer = User::factory()->create();
 

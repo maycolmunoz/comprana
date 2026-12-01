@@ -8,6 +8,17 @@ use App\Services\MercadoPagoService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 
+it('calculates the order total from the item snapshot', function () {
+    $order = Order::factory()->make([
+        'items' => [
+            ['id' => '1', 'title' => 'Producto A', 'quantity' => 2, 'unit_price' => 1000],
+            ['id' => '2', 'title' => 'Producto B', 'quantity' => 3, 'unit_price' => 500],
+        ],
+    ]);
+
+    expect($order->itemsTotal())->toBe(3500);
+});
+
 it('keeps orders when the customer is deleted', function () {
     $customer = User::factory()->create();
     $order = Order::factory()->create(['customer_id' => $customer->id]);

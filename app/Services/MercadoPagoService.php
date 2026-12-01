@@ -2,8 +2,10 @@
 
 namespace App\Services;
 
+use App\Enums\PaymentStatus;
 use App\Events\OrderPaid;
 use App\Models\Order;
+use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -37,28 +39,25 @@ class MercadoPagoService
         $publicAppUrl = str_starts_with(config('app.url'), 'https://')
             && ! in_array(parse_url(config('app.url'), PHP_URL_HOST), ['localhost', '127.0.0.1']);
 
-        $response = Http::withToken(config('services.mercadopago.token'))
-            ->acceptJson()
-            ->timeout(15)
-            ->post(self::API_URL.'/checkout/preferences', [
-                'items' => $items,
-                'external_reference' => (string) $order->id,
-                ...($publicAppUrl ? [
-                    'back_urls' => [
-                        'success' => route('orders.complete', ['order' => $order]),
-                        'failure' => route('orders.pay', ['order' => $order]),
-                        'pending' => route('orders.complete', ['order' => $order]),
-                    ],
-                    'auto_return' => 'approved',
-                ] : []),
-                'payment_methods' => [
-                    'excluded_payment_types' => [
-                        ['id' => 'ticket'],
-                    ],
-                    'installments' => 1,
+        $response = $this->client(15)->post('/checkout/preferences', [
+            'items' => $items,
+            'external_reference' => (string) $order->id,
+            ...($publicAppUrl ? [
+                'back_urls' => [
+                    'success' => route('orders.complete', ['order' => $order]),
+                    'failure' => route('orders.pay', ['order' => $order]),
+                    'pending' => route('orders.complete', ['order' => $order]),
                 ],
-                'notification_url' => route('webhooks'),
-            ]);
+                'auto_return' => 'approved',
+            ] : []),
+            'payment_methods' => [
+                'excluded_payment_types' => [
+                    ['id' => 'ticket'],
+                ],
+                'installments' => 1,
+            ],
+            'notification_url' => route('webhooks'),
+        ]);
 
         $response->throw();
 
@@ -70,10 +69,7 @@ class MercadoPagoService
      */
     public function fetchPayment(string $paymentId): ?array
     {
-        $response = Http::withToken(config('services.mercadopago.token'))
-            ->acceptJson()
-            ->timeout(10)
-            ->get(self::API_URL.'/v1/payments/'.urlencode($paymentId));
+        $response = $this->client()->get('/v1/payments/'.urlencode($paymentId));
 
         if ($response->successful()) {
             return $response->json();
@@ -162,7 +158,7 @@ class MercadoPagoService
             $lockedPaymentId = (string) ($locked->payment_id ?? '');
 
             // Refunds and chargebacks are final here; reversals are reconciled manually.
-            $isTerminal = in_array($locked->payment_status, ['refunded', 'charged_back'], true);
+            $isTerminal = $locked->hasPaymentStatus(PaymentStatus::Refunded, PaymentStatus::ChargedBack);
 
             if ($isTerminal && ($status !== $locked->payment_status || $incomingPaymentId !== $lockedPaymentId)) {
                 $order->setRawAttributes($locked->getAttributes(), true);
@@ -170,8 +166,8 @@ class MercadoPagoService
                 return false;
             }
 
-            if ($locked->payment_status === 'approved'
-                && $status === 'approved'
+            if ($locked->paymentStatus() === PaymentStatus::Approved
+                && $status === PaymentStatus::Approved->value
                 && $incomingPaymentId !== $lockedPaymentId) {
                 Log::critical('Mercado Pago returned a second approved payment for an already paid order.', [
                     'order_id' => $locked->id,
@@ -185,17 +181,26 @@ class MercadoPagoService
                 throw new RuntimeException('La orden ya tiene un pago aprobado.');
             }
 
-            $isDowngrade = in_array($status, [null, 'pending', 'in_process', 'rejected', 'cancelled'], true);
-            $isOtherPaymentStatus = in_array($status, ['refunded', 'charged_back', 'in_mediation'], true)
-                && $incomingPaymentId !== $lockedPaymentId;
+            $isDowngrade = in_array($status, [
+                null,
+                PaymentStatus::Pending->value,
+                PaymentStatus::InProcess->value,
+                PaymentStatus::Rejected->value,
+                PaymentStatus::Cancelled->value,
+            ], true);
+            $isOtherPaymentStatus = in_array($status, [
+                PaymentStatus::Refunded->value,
+                PaymentStatus::ChargedBack->value,
+                PaymentStatus::InMediation->value,
+            ], true) && $incomingPaymentId !== $lockedPaymentId;
 
-            if ($locked->payment_status === 'approved' && ($isDowngrade || $isOtherPaymentStatus)) {
+            if ($locked->paymentStatus() === PaymentStatus::Approved && ($isDowngrade || $isOtherPaymentStatus)) {
                 $order->setRawAttributes($locked->getAttributes(), true);
 
                 return false;
             }
 
-            $shouldCreateInvoice = $status === 'approved' && blank($locked->invoice);
+            $shouldCreateInvoice = $status === PaymentStatus::Approved->value && blank($locked->invoice);
             $paymentItems = $payment['additional_info']['items'] ?? [];
 
             $attributes = [
@@ -224,6 +229,10 @@ class MercadoPagoService
      */
     private function ensureInvoice(Order $order): void
     {
+        if (filled($order->invoice)) {
+            return;
+        }
+
         try {
             Cache::lock("mp-order-invoice-{$order->id}", 30)->block(5, function () use ($order): void {
                 $order->refresh();
@@ -268,14 +277,11 @@ class MercadoPagoService
         }
 
         try {
-            $response = Http::withToken(config('services.mercadopago.token'))
-                ->acceptJson()
-                ->timeout(10)
-                ->get(self::API_URL.'/v1/payments/search', [
-                    'external_reference' => (string) $order->id,
-                    'sort' => 'date_created',
-                    'criteria' => 'desc',
-                ]);
+            $response = $this->client()->get('/v1/payments/search', [
+                'external_reference' => (string) $order->id,
+                'sort' => 'date_created',
+                'criteria' => 'desc',
+            ]);
         } catch (Throwable $exception) {
             Log::warning('Could not reach Mercado Pago to sync an order payment.', [
                 'order_id' => $order->id,
@@ -295,7 +301,7 @@ class MercadoPagoService
         }
 
         $payments = collect($response->json('results', []));
-        $payment = $payments->firstWhere('status', 'approved') ?? $payments->first();
+        $payment = $payments->firstWhere('status', PaymentStatus::Approved->value) ?? $payments->first();
 
         if (! $payment) {
             return $order->payment_status;
@@ -312,5 +318,13 @@ class MercadoPagoService
         }
 
         return $order->payment_status;
+    }
+
+    private function client(int $timeout = 10): PendingRequest
+    {
+        return Http::baseUrl(self::API_URL)
+            ->withToken(config('services.mercadopago.token'))
+            ->acceptJson()
+            ->timeout($timeout);
     }
 }

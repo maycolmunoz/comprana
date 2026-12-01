@@ -66,22 +66,34 @@ class Order extends Model
 
     public function invoiceFileName(): string
     {
-        return 'factura-'.str_pad((string) $this->id, 5, '0', STR_PAD_LEFT).'-'.($this->created_at ?? now())->format('Y-m-d').'.pdf';
+        return 'factura-'.$this->paddedId().'-'.($this->created_at ?? now())->format('Y-m-d').'.pdf';
     }
 
     public function invoiceLabel(): string
     {
-        return 'Factura #'.str_pad((string) $this->id, 5, '0', STR_PAD_LEFT);
+        return 'Factura #'.$this->paddedId();
     }
 
     public function reference(): string
     {
-        return '#ORD-'.str_pad((string) $this->id, 5, '0', STR_PAD_LEFT);
+        return '#ORD-'.$this->paddedId();
+    }
+
+    private function paddedId(): string
+    {
+        return str_pad((string) $this->id, 5, '0', STR_PAD_LEFT);
     }
 
     public function itemsCount(): int
     {
         return count($this->items ?? []);
+    }
+
+    public function itemsTotal(): int
+    {
+        return (int) collect($this->items ?? [])->sum(
+            fn (array $item): int => (int) ($item['unit_price'] ?? 0) * (int) ($item['quantity'] ?? 0)
+        );
     }
 
     public function itemsSummary(int $limit = 3): string
@@ -168,8 +180,7 @@ class Order extends Model
             return blank($this->payment_id);
         }
 
-        return blank($this->payment_status)
-            || $this->hasPaymentStatus(PaymentStatus::Rejected, PaymentStatus::Cancelled);
+        return blank($this->payment_status) || $this->hasFailedPayment();
     }
 
     public function paymentStatusLabel(): string

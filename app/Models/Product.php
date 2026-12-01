@@ -47,9 +47,9 @@ class Product extends Model
         return Attribute::get(fn (): bool => $this->stock > 0);
     }
 
-    public function imageUrl(): string
+    public function imageUrl(?string $image = null): string
     {
-        $image = $this->images[0] ?? null;
+        $image ??= $this->images[0] ?? null;
 
         return $image
             ? asset('storage/'.$image)

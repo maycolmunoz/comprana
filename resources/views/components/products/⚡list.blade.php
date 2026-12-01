@@ -51,15 +51,13 @@ new class extends Component
         $query = Product::search($this->search)->with('section:id,name');
 
         if ($this->section !== '') {
-            $query->whereHas('section', function ($query) {
-                $query->whereName($this->section);
-            });
+            $query->whereHas('section', fn ($query) => $query->where('name', $this->section));
         }
 
-        $this->order = in_array($this->order, ['asc', 'desc']) ? $this->order : 'asc';
+        $order = in_array($this->order, ['asc', 'desc'], true) ? $this->order : 'asc';
 
         if ($this->search !== '' || $this->section !== '') {
-            $query->orderBy('price', $this->order);
+            $query->orderBy('price', $order);
         } else {
             $query->orderBy('id', 'desc');
         }
@@ -70,8 +68,8 @@ new class extends Component
 ?>
 
 @php
-    $sectionNull = $section === '' ? true : false;
-    $searchNull = $search === '' ? true : false;
+    $sectionNull = $section === '';
+    $searchNull = $search === '';
 @endphp
 
 <div>

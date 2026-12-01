@@ -50,7 +50,7 @@ new class extends Component
 
     public function setStatus(string $status = ''): void
     {
-        $this->status = $status;
+        $this->status = OrderStatus::tryFrom($status) ? $status : '';
         $this->resetPage();
     }
 

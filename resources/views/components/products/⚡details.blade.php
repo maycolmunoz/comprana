@@ -108,7 +108,7 @@ new class extends Component
         @php
             $images = $product->images ?? [];
             $mainImage = $images[0] ?? null;
-            $mainImageUrl = $mainImage ? asset('storage/'.$mainImage) : $product->imageUrl();
+            $mainImageUrl = $product->imageUrl($mainImage);
         @endphp
 
         <div wire:loading.remove class="flex flex-col gap-10">
@@ -154,7 +154,7 @@ new class extends Component
                                     'border-transparent opacity-60 hover:opacity-100'"
                             >
                                 <img
-                                    src="{{ asset('storage/'.$image) }}"
+                                    src="{{ $product->imageUrl($image) }}"
                                     class="h-full w-full object-cover"
                                     alt="{{ $product->name }} - imagen {{ $loop->iteration }}"
                                 />

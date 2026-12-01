@@ -1,6 +1,8 @@
 <?php
 
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 
 uses(RefreshDatabase::class);
 
@@ -20,6 +22,8 @@ test('new users can register', function () {
 
     $this->assertAuthenticated();
     $response->assertRedirect('/tienda');
+
+    expect(Hash::check('password', User::firstOrFail()->password))->toBeTrue();
 });
 
 test('registration requests are rate limited', function () {

@@ -8,7 +8,6 @@ use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\Hash;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
@@ -164,12 +163,10 @@ class AppInstall extends Command
                 required: true,
                 validate: fn ($email) => $this->validateAdminEmail($email, $userModel)
             ),
-            'password' => Hash::make(
-                password(
-                    'Password',
-                    required: true,
-                    validate: fn ($value) => $this->validateAdminPassword($value)
-                )
+            'password' => password(
+                'Password',
+                required: true,
+                validate: fn ($value) => $this->validateAdminPassword($value)
             ),
             'resource_permission' => 'global',
         ];

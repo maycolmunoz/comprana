@@ -36,7 +36,7 @@ class OrderController extends Controller
         $this->authorize('view', $cart);
 
         return view('orders.create', [
-            'cart' => $cart->load('products'),
+            'cart' => $cart,
         ]);
     }
 
@@ -100,12 +100,7 @@ class OrderController extends Controller
 
         $paymentId = $request->input('payment_id') ?? $request->input('collection_id');
 
-        if ($order->isPaid()
-            || $order->hasPaymentStatus(PaymentStatus::Refunded, PaymentStatus::ChargedBack, PaymentStatus::InMediation)) {
-            return redirect()->route('orders.complete', ['order' => $order]);
-        }
-
-        if (is_string($paymentId) && $paymentId !== '') {
+        if (is_string($paymentId) && $paymentId !== '' && ! $this->paymentBlocksCheckout($order)) {
             try {
                 $payment = $mercadopago->fetchPayment($paymentId);
 
@@ -125,19 +120,18 @@ class OrderController extends Controller
             return redirect()->route('orders.complete', ['order' => $order]);
         }
 
+        // Reconcile pending payments without a remote id, failed retries, and legacy orders without items.
         $shouldSync = blank($paymentId) && (
             ($order->hasPaymentStatus(PaymentStatus::Pending, PaymentStatus::InProcess) && blank($order->payment_id))
-            || $order->hasPaymentStatus(PaymentStatus::Rejected, PaymentStatus::Cancelled)
-            || ((blank($order->payment_status) || $order->hasPaymentStatus(PaymentStatus::Rejected, PaymentStatus::Cancelled)) && blank($order->items))
+            || $order->hasFailedPayment()
+            || (blank($order->payment_status) && blank($order->items))
         );
 
         if ($shouldSync) {
             $mercadopago->syncPayment($order);
         }
 
-        if ($order->isPaid()
-            || $order->isPaymentPending()
-            || $order->hasPaymentStatus(PaymentStatus::Refunded, PaymentStatus::ChargedBack, PaymentStatus::InMediation)) {
+        if ($this->paymentBlocksCheckout($order) || $order->isPaymentPending()) {
             return redirect()->route('orders.complete', ['order' => $order]);
         }
 
@@ -149,9 +143,7 @@ class OrderController extends Controller
         } elseif (blank(config('services.mercadopago.token'))) {
             $error = 'El pago con Mercado Pago no está configurado. Intenta más tarde.';
         } else {
-            $itemsTotal = (int) collect($order->items)->sum(
-                fn (array $item): int => (int) ($item['unit_price'] ?? 0) * (int) ($item['quantity'] ?? 0)
-            );
+            $itemsTotal = $order->itemsTotal();
 
             if ($order->total === null) {
                 $order->update(['total' => $itemsTotal]);
@@ -188,6 +180,12 @@ class OrderController extends Controller
         ]);
     }
 
+    private function paymentBlocksCheckout(Order $order): bool
+    {
+        return $order->isPaid()
+            || $order->hasPaymentStatus(PaymentStatus::Refunded, PaymentStatus::ChargedBack, PaymentStatus::InMediation);
+    }
+
     /**
      * @return array<int, string>
      */
@@ -212,13 +210,14 @@ class OrderController extends Controller
         $this->authorize('view', $order);
 
         $status = $mercadopago->syncPayment($order);
+        $paid = $order->isPaid();
 
         return response()->json([
             'status' => $status,
             'label' => $order->paymentStatusLabel(),
-            'paid' => $status === 'approved',
+            'paid' => $paid,
             'payment_id' => $order->payment_id,
-            'redirect' => $status === 'approved'
+            'redirect' => $paid
                 ? ($order->payment_id
                     ? route('orders.complete', ['order' => $order, 'payment_id' => $order->payment_id])
                     : route('orders.index'))
